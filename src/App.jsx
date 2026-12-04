@@ -484,20 +484,25 @@ export default function App() {
 
   const sendTelegramAdmin = async (msg) => {
     if (!telegramInfo.token) return;
-    const targetChat = telegramInfo.adminChatId || telegramInfo.chatId;
-    if (!targetChat) return;
-    try {
-      const payload = { chat_id: targetChat, text: msg, parse_mode: "HTML" };
-      // Si no hay DM privado configurado y cae al grupo general, respetar el threadId si existe
-      if (!telegramInfo.adminChatId && telegramInfo.threadId) {
-        payload.message_thread_id = parseInt(telegramInfo.threadId);
-      }
-      await fetch(`https://api.telegram.org/bot${telegramInfo.token}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-    } catch {}
+    const rawAdmins = (telegramInfo.adminChatId || "").trim();
+    const targets = rawAdmins
+      ? rawAdmins.split(",").map(s => s.trim()).filter(Boolean)
+      : (telegramInfo.chatId ? [telegramInfo.chatId.trim()] : []);
+
+    for (const chatId of targets) {
+      try {
+        const payload = { chat_id: chatId, text: msg, parse_mode: "HTML" };
+        // Si no hay DMs configurados y cae al grupo general, respetar el threadId si existe
+        if (!rawAdmins && telegramInfo.threadId) {
+          payload.message_thread_id = parseInt(telegramInfo.threadId);
+        }
+        await fetch(`https://api.telegram.org/bot${telegramInfo.token}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch {}
+    }
   };
 
   const formatTelegramNewTask = (item) => {
@@ -563,7 +568,7 @@ export default function App() {
         showToast("Compromiso agregado y notificado en Telegram ✓");
       } else {
         sendTelegramAdmin(formatTelegramIntakeAlert(payloadObj));
-        showToast("Solicitud enviada a Junta y notificada a Rodrigo ✓");
+        showToast("Solicitud enviada a Junta y notificada a Branded Content ✓");
       }
     }
 
@@ -787,7 +792,7 @@ export default function App() {
               ["Bot Token", "token", "1234567890:AAF..."],
               ["Chat ID del grupo de CMs", "chatId", "-100123456789"],
               ["Thread ID del tema en grupo (opcional)", "threadId", "Ej. 5 — si usas Temas en el grupo"],
-              ["Tu Chat ID personal (DM de Rodrigo para nuevas solicitudes)", "adminChatId", "Ej. 987654321 — opcional, si lo dejas vacío avisa en el grupo"],
+              ["Chat IDs de Admins (DM de Rodrigo y Rick separados por coma)", "adminChatId", "Ej. 987654321, 123456789 — opcional, vacío avisa en el grupo"],
             ].map(([label, key, ph]) => (
               <div key={key} style={{ marginBottom: 16 }}>
                 <div style={{ fontSize: 13, color: "#aaa", marginBottom: 6 }}>{label}</div>
