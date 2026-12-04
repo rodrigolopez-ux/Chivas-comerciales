@@ -128,6 +128,8 @@ const ESTATUS = [
   "⏸️ Reprogramado / Rechazado"
 ];
 const ESTATUS_PROD = ["⏳ Por grabar/producir", "🎬 En producción", "🔍 En revisión/autorización", "✅ Autorizado", "❌ Rechazado"];
+const PROD_TIPOS = ["Video", "Foto", "Foto + Video", "Gráfico / Motion"];
+const PROD_FORMATOS = ["Vertical (9:16)", "Horizontal (16:9)", "Cuadrado / Feed (4:5)", "Multi-formato"];
 
 const COLORES_CUENTA = {
   "Chivas":          { bg: "#1a0a0a", accent: "#BD0000", light: "#2a0a0a" },
@@ -170,6 +172,10 @@ const emptyForm = {
   diasPersonalizados: [],
   fechasEspecificas: [],
   requiereProduccion: false,
+  prodTipo: "Video",
+  prodFormato: "Vertical (9:16)",
+  prodDuracion: "",
+  prodTalentoLocacion: "",
   cmProduccion: "",
   fechaEntregaProduccion: "",
   clienteAutoriza: "",
@@ -217,7 +223,28 @@ function fromDB(row) {
     clienteAutoriza: row.cliente_autoriza || "",
     fechaPublicacion: row.fecha_publicacion || "",
     estatusProduccion: row.estatus_produccion || "⏳ Por grabar/producir",
-    notasProduccion: row.notas_produccion || "",
+    ...(() => {
+      const raw = row.notas_produccion || "";
+      if (raw.startsWith("__PROD_JSON__:")) {
+        try {
+          const parsed = JSON.parse(raw.replace("__PROD_JSON__:", ""));
+          return {
+            prodTipo: parsed.prodTipo || "Video",
+            prodFormato: parsed.prodFormato || "Vertical (9:16)",
+            prodDuracion: parsed.prodDuracion || "",
+            prodTalentoLocacion: parsed.prodTalentoLocacion || "",
+            notasProduccion: parsed.notasProduccion || "",
+          };
+        } catch {}
+      }
+      return {
+        prodTipo: "Video",
+        prodFormato: "Vertical (9:16)",
+        prodDuracion: "",
+        prodTalentoLocacion: "",
+        notasProduccion: raw,
+      };
+    })(),
   };
 }
 
@@ -246,7 +273,13 @@ function toDB(item) {
     cliente_autoriza: item.clienteAutoriza || "",
     fecha_publicacion: item.fechaPublicacion || "",
     estatus_produccion: item.estatusProduccion || "⏳ Por grabar/producir",
-    notas_produccion: item.notasProduccion || "",
+    notas_produccion: "__PROD_JSON__:" + JSON.stringify({
+      prodTipo: item.prodTipo || "Video",
+      prodFormato: item.prodFormato || "Vertical (9:16)",
+      prodDuracion: item.prodDuracion || "",
+      prodTalentoLocacion: item.prodTalentoLocacion || "",
+      notasProduccion: item.notasProduccion || "",
+    }),
   };
 }
 
@@ -508,7 +541,7 @@ export default function App() {
   const formatTelegramNewTask = (item) => {
     const menciones = (item.cms || []).map(cm => CM_TELEGRAM[cm] || cm).join(" ");
     const prodLine = item.requiereProduccion
-      ? `\n\n🎬 <b>Producción previa requerida</b>\n👷 CM produce: ${item.cmProduccion || "Por asignar"}\n📦 Entregar antes de: ${item.fechaEntregaProduccion || "—"}\n✍️ Autoriza: ${item.clienteAutoriza || "—"}\n📅 Publicación: ${item.fechaPublicacion || "—"}`
+      ? `\n\n🎬 <b>Producción Branded Content</b>\n🎥 Tipo/Formato: ${item.prodTipo || "Video"} · ${item.prodFormato || "Vertical (9:16)"}${item.prodDuracion ? ` (${item.prodDuracion})` : ""}${item.prodTalentoLocacion ? `\n🏟️ Talento/Locación: ${item.prodTalentoLocacion}` : ""}\n👷 Produce: ${item.cmProduccion || "Por asignar"}\n📦 Entregar antes de: ${item.fechaEntregaProduccion || "—"}\n✍️ Autoriza: ${item.clienteAutoriza || "—"}${item.notasProduccion ? `\n📋 Detalles prod: ${item.notasProduccion}` : ""}`
       : "";
     const extempTag = item.esExtemporaneo ? " 🚨 <b>[EXTEMPORÁNEO]</b>" : "";
     return `🔴 <b>Nuevo compromiso aprobado</b>${extempTag}\n<b>${item.titulo}</b>\n\n🏢 <b>Área:</b> ${item.areaSolicitante || "Marketing"}${item.patrocinador ? ` (${item.patrocinador})` : ""}\n📱 <b>Cuenta(s):</b> ${(item.cuentas || []).join(", ")}\n📡 <b>Canal(es):</b> ${(item.canales || []).join(", ")}\n📅 <b>Día:</b> ${item.dia || "Ver calendario"}${item.hora ? ` · ${item.hora}` : ""}\n🎯 <b>Formato:</b> ${item.tipo}\n👤 <b>CM(s):</b> ${(item.cms || []).join(", ")} ${menciones}${prodLine}\n${item.link ? `🔗 Recursos: ${item.link}\n` : ""}${item.notas ? `📝 Brief / Notas: ${item.notas}` : ""}`;
@@ -516,13 +549,27 @@ export default function App() {
 
   const formatTelegramIntakeAlert = (item) => {
     const extempTag = item.esExtemporaneo ? " 🚨 <b>[EXTEMPORÁNEO]</b>" : "";
-    const prodTag = item.requiereProduccion ? "\n🎬 <b>Requiere producción previa de Branded Content</b>" : "";
+    const prodTag = item.requiereProduccion
+      ? `\n🎬 <b>Requiere producción:</b> ${item.prodTipo || "Video"} · ${item.prodFormato || "Vertical (9:16)"}${item.prodDuracion ? ` (${item.prodDuracion})` : ""}${item.prodTalentoLocacion ? ` · ${item.prodTalentoLocacion}` : ""}${item.fechaEntregaProduccion ? ` (Entrega ideal: ${item.fechaEntregaProduccion})` : ""}`
+      : "";
     return `📥 <b>Nueva solicitud en Bandeja de Junta</b>${extempTag}\nPara: @ElRodri11\n\n📌 <b>Título:</b> ${item.titulo}\n🏢 <b>Área:</b> ${item.areaSolicitante || "Marketing"}${item.patrocinador ? ` (${item.patrocinador})` : ""}\n📱 <b>Cuenta(s):</b> ${(item.cuentas || []).join(", ")}\n📡 <b>Canal(es):</b> ${(item.canales || []).join(", ")}\n📅 <b>Día solicitado:</b> ${item.dia || "Ver calendario"}${item.hora ? ` · ${item.hora}` : ""}\n🎯 <b>Formato:</b> ${item.tipo}${prodTag}\n${item.link ? `🔗 Recursos: ${item.link}\n` : ""}${item.notas ? `📝 Brief: ${item.notas}` : ""}\n\n👉 <i>Revisa y aprueba en la app para notificar al CM asignado.</i>`;
   };
 
   const handleSubmit = async () => {
+    let diaFinal = form.dia;
+    if (!diaFinal && form.fechasEspecificas?.length > 0) {
+      const sorted = [...form.fechasEspecificas].sort();
+      const dt = new Date(sorted[0] + "T12:00:00");
+      const diasMap = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+      diaFinal = diasMap[dt.getDay()];
+    } else if (!diaFinal && form.recurrencia === "Personalizado" && form.diasPersonalizados?.length > 0) {
+      diaFinal = form.diasPersonalizados[0];
+    } else if (!diaFinal && form.recurrencia === "Diario") {
+      diaFinal = "Lunes";
+    }
+
     const tieneFecha =
-      form.dia ||
+      diaFinal ||
       form.fechasEspecificas?.length > 0 ||
       form.recurrencia === "Diario" ||
       (form.recurrencia === "Personalizado" && form.diasPersonalizados?.length > 0);
@@ -540,6 +587,7 @@ export default function App() {
     // Si entra un solicitante de MKT/Patrocinios, entra directo a bandeja de junta
     const payloadObj = {
       ...form,
+      dia: diaFinal,
       estatus: isAdmin ? form.estatus : "📥 Por revisar en junta",
     };
 
@@ -1023,8 +1071,9 @@ export default function App() {
                                   )}
 
                                   {c.requiereProduccion && (
-                                    <div style={{ gridColumn: "1/-1", background: "#1a1200", border: "1px solid #B4530944", borderRadius: 8, padding: "8px 12px", display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
-                                      <span style={{ fontSize: 11, fontWeight: 700, color: "#f59e0b" }}>🎬 PRODUCCIÓN BRANDED CONTENT</span>
+                                    <div style={{ gridColumn: "1/-1", background: "#1a1200", border: "1px solid #B4530944", borderRadius: 8, padding: "8px 12px", display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+                                      <span style={{ fontSize: 11, fontWeight: 700, color: "#f59e0b" }}>🎬 PRODUCCIÓN: {c.prodTipo || "Video"} · {c.prodFormato || "Vertical (9:16)"}{c.prodDuracion ? ` (${c.prodDuracion})` : ""}</span>
+                                      {c.prodTalentoLocacion && <span style={{ fontSize: 11, color: "#ddd" }}>🏟️ {c.prodTalentoLocacion}</span>}
                                       {c.cmProduccion && <span style={{ fontSize: 11, color: "#ccc" }}>👷 {c.cmProduccion}</span>}
                                       {c.fechaEntregaProduccion && <span style={{ fontSize: 11, color: "#ccc" }}>📦 Entrega: {c.fechaEntregaProduccion}</span>}
                                       {c.clienteAutoriza && <span style={{ fontSize: 11, color: "#ccc" }}>✍️ Autoriza: {c.clienteAutoriza}</span>}
@@ -1297,8 +1346,19 @@ export default function App() {
 
                   {/* FECHAS ESPECÍFICAS */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>📅 Fechas exactas (opcional)</div>
-                    <MiniCalendar selected={form.fechasEspecificas || []} onChange={fechas => f("fechasEspecificas", fechas)} />
+                    <div style={{ fontSize: 12, color: "#777", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>📅 Fechas exactas (opcional — calcula el día automáticamente)</div>
+                    <MiniCalendar
+                      selected={form.fechasEspecificas || []}
+                      onChange={fechas => {
+                        f("fechasEspecificas", fechas);
+                        if (fechas.length > 0 && !form.dia) {
+                          const sorted = [...fechas].sort();
+                          const dt = new Date(sorted[0] + "T12:00:00");
+                          const diasMap = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+                          f("dia", diasMap[dt.getDay()]);
+                        }
+                      }}
+                    />
                   </div>
 
                   {/* LINK RECURSOS */}
@@ -1345,44 +1405,78 @@ export default function App() {
 
                     {form.requiereProduccion && (
                       <div style={{ background: "#111", border: "1px solid #2a1a00", borderRadius: 12, padding: 18, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                        <div style={{ gridColumn: "1/-1", fontSize: 11, fontWeight: 800, color: "#f59e0b", letterSpacing: 0.5 }}>
+                          🎥 ESPECIFICACIONES DE PRODUCCIÓN
+                        </div>
+
                         <div>
-                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>RESPONSABLE DE PRODUCCIÓN</div>
-                          <select value={form.cmProduccion} onChange={e => f("cmProduccion", e.target.value)}
+                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>TIPO DE LEVANTAMIENTO *</div>
+                          <select value={form.prodTipo} onChange={e => f("prodTipo", e.target.value)}
                             style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
-                            <option value="">Selecciona responsable...</option>
-                            {CMS.map(o => <option key={o} value={o}>{o}</option>)}
+                            {PROD_TIPOS.map(o => <option key={o} value={o}>{o}</option>)}
                           </select>
                         </div>
 
                         <div>
-                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>FECHA LÍMITE DE ENTREGA</div>
+                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>ORIENTACIÓN / FORMATO *</div>
+                          <select value={form.prodFormato} onChange={e => f("prodFormato", e.target.value)}
+                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
+                            {PROD_FORMATOS.map(o => <option key={o} value={o}>{o}</option>)}
+                          </select>
+                        </div>
+
+                        <div>
+                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>DURACIÓN ESTIMADA / CANTIDAD</div>
+                          <input type="text" value={form.prodDuracion} onChange={e => f("prodDuracion", e.target.value)} placeholder="Ej. 30-45 seg, 10 fotos, 3 cápsulas..."
+                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
+                        </div>
+
+                        <div>
+                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>TALENTO / LOCACIÓN REQUERIDA</div>
+                          <input type="text" value={form.prodTalentoLocacion} onChange={e => f("prodTalentoLocacion", e.target.value)} placeholder="Ej. 2 jugadores Varonil, Estadio AKRON..."
+                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
+                        </div>
+
+                        <div>
+                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>FECHA IDEAL DE ENTREGA</div>
                           <input type="date" value={form.fechaEntregaProduccion} onChange={e => f("fechaEntregaProduccion", e.target.value)}
                             style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13, colorScheme: "dark" }} />
                         </div>
 
                         <div>
-                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>¿QUIÉN AUTORIZA?</div>
-                          <input type="text" value={form.clienteAutoriza} onChange={e => f("clienteAutoriza", e.target.value)} placeholder="Ej. MKT, Caliente, Legal..."
+                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>¿QUIÉN AUTORIZA EL CORTE FINAL?</div>
+                          <input type="text" value={form.clienteAutoriza} onChange={e => f("clienteAutoriza", e.target.value)} placeholder="Ej. MKT, Caliente, Comercial..."
                             style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
                         </div>
 
-                        <div>
-                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>FECHA TENTATIVA PUBLICACIÓN</div>
-                          <input type="date" value={form.fechaPublicacion} onChange={e => f("fechaPublicacion", e.target.value)}
-                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13, colorScheme: "dark" }} />
+                        <div style={{ gridColumn: "1/-1" }}>
+                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>DETALLES / REFERENCIAS DE PRODUCCIÓN</div>
+                          <textarea value={form.notasProduccion} onChange={e => f("notasProduccion", e.target.value)} placeholder="Guion, menciones obligatorias de marca, vestuario, referencias..." rows={2}
+                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13, resize: "vertical", fontFamily: "inherit" }} />
                         </div>
 
-                        <div style={{ gridColumn: "1/-1" }}>
-                          <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>ESTATUS PRODUCCIÓN</div>
-                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            {ESTATUS_PROD.map(e => (
-                              <button type="button" key={e} onClick={() => f("estatusProduccion", e)}
-                                style={{ padding: "6px 10px", borderRadius: 8, border: `1px solid ${form.estatusProduccion === e ? "#B45309" : "#222"}`, background: form.estatusProduccion === e ? "#2d1f00" : "#0a0a0a", color: form.estatusProduccion === e ? "#fcd34d" : "#666", fontSize: 12, cursor: "pointer" }}>
-                                {e}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                        {isAdmin && (
+                          <>
+                            <div style={{ gridColumn: "1/-1", borderTop: "1px solid #261a05", paddingTop: 12, marginTop: 2, fontSize: 11, fontWeight: 800, color: "#93c5fd" }}>
+                              🔒 ASIGNACIÓN INTERNA (SOLO BRANDED CONTENT)
+                            </div>
+                            <div>
+                              <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>RESPONSABLE DE PRODUCCIÓN</div>
+                              <select value={form.cmProduccion} onChange={e => f("cmProduccion", e.target.value)}
+                                style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
+                                <option value="">Por asignar...</option>
+                                {CMS.map(o => <option key={o} value={o}>{o}</option>)}
+                              </select>
+                            </div>
+                            <div>
+                              <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>ESTATUS PRODUCCIÓN</div>
+                              <select value={form.estatusProduccion} onChange={e => f("estatusProduccion", e.target.value)}
+                                style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fcd34d", borderRadius: 8, padding: "10px 12px", fontSize: 13, fontWeight: 700 }}>
+                                {ESTATUS_PROD.map(e => <option key={e} value={e}>{e}</option>)}
+                              </select>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
                   </div>
