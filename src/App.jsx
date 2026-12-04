@@ -47,7 +47,7 @@ const CANALES_POR_CUENTA = {
   "Chivas Esports":   ["X (Twitter)", "Instagram Feed", "IG Stories", "TikTok", "Twitch", "Discord", "YouTube Institucional"],
 };
 
-const CUOTAS_SEMAFORO = {
+const DEFAULT_CUOTAS_SEMAFORO = {
   "Chivas": {
     verde:    { "X (Twitter)": 2, "Instagram Feed": 1, "IG Stories": 4, "Facebook": 3, "TikTok": 2, "WhatsApp Institucional": 2, "YouTube Institucional": 2 },
     amarillo: { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 2, "TikTok": 1, "WhatsApp Institucional": 1, "YouTube Institucional": 1 },
@@ -173,9 +173,14 @@ function formatWeekRange(mondayISO) {
   return `${fmtDay(mon)} – ${fmtDay(sun)} ${sun.getFullYear()}`;
 }
 
+function formatDayColumnDate(mondayISO, dayIndex) {
+  if (!mondayISO || mondayISO === "ALL") return "";
+  const d = new Date(addDaysISO(mondayISO, dayIndex) + "T12:00:00");
+  return d.toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+}
+
 function getWeekOptions() {
   const currentMon = getMondayISO(new Date());
-  // Genera desde 4 semanas atrás hasta 8 semanas adelante (ej. 7–13 dic, 14–20 dic, etc.)
   const list = [];
   for (let offset = -4; offset <= 8; offset++) {
     const mon = addDaysISO(currentMon, offset * 7);
@@ -186,7 +191,6 @@ function getWeekOptions() {
     list.push({
       mondayISO: mon,
       label: `Semana ${formatWeekRange(mon)}${tag}`,
-      shortLabel: `${formatWeekRange(mon)}${offset === 0 ? " · Actual" : offset === 1 ? " · Siguiente" : ""}`
     });
   }
   return list;
@@ -223,7 +227,7 @@ const emptyForm = {
   patrocinador: "",
   cms: [],
   link: "",
-  testigos: [], // Array de { url, canal, nota, fecha, autor }
+  testigos: [],
   notas: "",
   estatus: "⏳ Pendiente",
   recurrencia: "Una vez",
@@ -242,7 +246,6 @@ const emptyForm = {
   notasProduccion: "",
 };
 
-// Mapear fila de Supabase (snake_case) a objeto de UI (camelCase)
 function fromDB(row) {
   let prodParsed = {
     prodTipo: "Video",
@@ -272,7 +275,6 @@ function fromDB(row) {
     prodParsed.notasProduccion = raw;
   }
 
-  // Calcular semanaInicio si no estaba explícita (a partir de fechasEspecificas o created_at)
   let weekISO = prodParsed.semanaInicio;
   if (!weekISO && Array.isArray(row.fechas_especificas) && row.fechas_especificas.length > 0) {
     weekISO = inferWeekFromDateStr([...row.fechas_especificas].sort()[0]);
@@ -319,7 +321,6 @@ function fromDB(row) {
   };
 }
 
-// Mapear objeto de UI a fila de Supabase
 function toDB(item) {
   return {
     titulo: item.titulo,
@@ -489,12 +490,17 @@ export default function App() {
     "Rebaño Chivas": "verde",
     "Chivas Esports": "verde",
   });
+  // Cuotas editables desde Admin (persistidas en Supabase app_config -> clave 'cuotas_semaforo')
+  const [cuotasSemaforo, setCuotasSemaforo] = useState(DEFAULT_CUOTAS_SEMAFORO);
+  const [editQuotaAccount, setEditQuotaAccount] = useState("Chivas");
+  const [savingQuotas, setSavingQuotas] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(() => ({ ...emptyForm, semanaInicio: getMondayISO(new Date()) }));
   const [editId, setEditId] = useState(null);
-  const [view, setView] = useState("tabla"); // tabla | semaforo | form | resumen
+  const [view, setView] = useState("tabla"); // tabla | calendario | semaforo | form | resumen
   const [selectedWeek, setSelectedWeek] = useState(() => getMondayISO(new Date())); // "ALL" o mondayISO
-  const [ocultarCompletados, setOcultarCompletados] = useState(true); // Por defecto oculta los ya publicados en vista operativa
+  const [ocultarCompletados, setOcultarCompletados] = useState(true);
   const [filtros, setFiltros] = useState({ cuenta: "", canal: "", cm: "", area: "", estatus: "" });
   const [copied, setCopied] = useState(false);
   const [toast, setToast] = useState(null);
@@ -503,7 +509,11 @@ export default function App() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [cuposDia, setCuposDia] = useState("Lunes");
 
-  // Modal de detalle de solicitud + carga de testigos de publicación
+  // Drag & Drop state para vista Calendario Semanal
+  const [draggedId, setDraggedId] = useState(null);
+  const [dragOverDia, setDragOverDia] = useState(null);
+
+  // Modal de detalle de solicitud + carga de testigos
   const [detailItemId, setDetailItemId] = useState(null);
   const [nuevoTestigoUrl, setNuevoTestigoUrl] = useState("");
   const [nuevoTestigoCanal, setNuevoTestigoCanal] = useState("");
@@ -522,10 +532,16 @@ export default function App() {
 
   const fetchAll = useCallback(async () => {
     try {
-      const [{ data: compData, error: e1 }, { data: semData, error: e2 }, { data: cfgData }] = await Promise.all([
+      const [
+        { data: compData, error: e1 },
+        { data: semData, error: e2 },
+        { data: cfgData },
+        { data: cuotasData }
+      ] = await Promise.all([
         supabase.from("compromisos").select("*").order("id", { ascending: true }),
         supabase.from("semaforo_semanal").select("*"),
-        supabase.from("app_config").select("*").eq("clave", "telegram").maybeSingle()
+        supabase.from("app_config").select("*").eq("clave", "telegram").maybeSingle(),
+        supabase.from("app_config").select("*").eq("clave", "cuotas_semaforo").maybeSingle()
       ]);
       if (e1) throw e1;
       if (compData) setCompromisos(compData.map(fromDB));
@@ -536,6 +552,20 @@ export default function App() {
       }
       if (cfgData && cfgData.valor) {
         setTelegramInfo(cfgData.valor);
+      }
+      if (cuotasData && cuotasData.valor) {
+        // Merge seguro por si se agregan cuentas nuevas
+        setCuotasSemaforo(prev => {
+          const merged = { ...prev };
+          Object.keys(cuotasData.valor).forEach(cu => {
+            merged[cu] = {
+              verde: { ...(prev[cu]?.verde || {}), ...(cuotasData.valor[cu]?.verde || {}) },
+              amarillo: { ...(prev[cu]?.amarillo || {}), ...(cuotasData.valor[cu]?.amarillo || {}) },
+              rojo: { ...(prev[cu]?.rojo || {}), ...(cuotasData.valor[cu]?.rojo || {}) },
+            };
+          });
+          return merged;
+        });
       }
     } catch (err) {
       showToast("Error conectando con Supabase: " + (err.message || "revisa conexión"), "error");
@@ -554,6 +584,9 @@ export default function App() {
         fetchAll();
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "semaforo_semanal" }, () => {
+        fetchAll();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "app_config" }, () => {
         fetchAll();
       })
       .subscribe();
@@ -576,7 +609,47 @@ export default function App() {
     }
   };
 
-  // Filtrar compromisos pertenecientes a la semana seleccionada (incluye recurrentes Semanal/Diario)
+  // Actualizar cuota individual desde Admin en memoria y guardar en Supabase
+  const handleQuotaChange = (cuenta, estadoSem, canal, rawVal) => {
+    const val = Math.max(0, parseInt(rawVal || "0", 10) || 0);
+    setCuotasSemaforo(prev => ({
+      ...prev,
+      [cuenta]: {
+        ...(prev[cuenta] || { verde: {}, amarillo: {}, rojo: {} }),
+        [estadoSem]: {
+          ...(prev[cuenta]?.[estadoSem] || {}),
+          [canal]: val,
+        }
+      }
+    }));
+  };
+
+  const saveQuotasToSupabase = async () => {
+    if (!isAdmin) return;
+    setSavingQuotas(true);
+    const { error } = await supabase
+      .from("app_config")
+      .upsert({ clave: "cuotas_semaforo", valor: cuotasSemaforo });
+    setSavingQuotas(false);
+    if (error) {
+      showToast("Error guardando cuotas: " + error.message, "error");
+    } else {
+      showToast("Cupos del semáforo guardados en la nube ✓");
+    }
+  };
+
+  const resetQuotasDefault = async () => {
+    if (!isAdmin) return;
+    setCuotasSemaforo(DEFAULT_CUOTAS_SEMAFORO);
+    setSavingQuotas(true);
+    const { error } = await supabase
+      .from("app_config")
+      .upsert({ clave: "cuotas_semaforo", valor: DEFAULT_CUOTAS_SEMAFORO });
+    setSavingQuotas(false);
+    if (!error) showToast("Cupos restaurados a valores base ✓");
+  };
+
+  // Filtrar compromisos pertenecientes a la semana seleccionada (o ALL para ver todas las tareas)
   const compromisosSemana = useMemo(() => {
     if (selectedWeek === "ALL") return compromisos;
     return compromisos.filter(c =>
@@ -598,9 +671,9 @@ export default function App() {
       )
     );
     const estadoSem = semaforo[cuenta] || "verde";
-    const maxCupo = CUOTAS_SEMAFORO[cuenta]?.[estadoSem]?.[canal] ?? 2;
+    const maxCupo = cuotasSemaforo[cuenta]?.[estadoSem]?.[canal] ?? 2;
     return { usados: activos.length, max: maxCupo, estadoSem };
-  }, [compromisosSemana, semaforo]);
+  }, [compromisosSemana, semaforo, cuotasSemaforo]);
 
   const sendTelegram = async (msg) => {
     if (!telegramInfo.token || !telegramInfo.chatId) return;
@@ -656,8 +729,45 @@ export default function App() {
     return `📥 <b>Nueva solicitud en Bandeja de Junta</b>${extempTag}\nPara: @ElRodri11\n\n📌 <b>Título:</b> ${item.titulo}\n🗓️ <b>Semana solicitada:</b> ${semLabel}\n🏢 <b>Área:</b> ${item.areaSolicitante || "Marketing"}${item.patrocinador ? ` (${item.patrocinador})` : ""}\n📱 <b>Cuenta(s):</b> ${(item.cuentas || []).join(", ")}\n📡 <b>Canal(es):</b> ${(item.canales || []).join(", ")}\n📅 <b>Día solicitado:</b> ${item.dia || "Ver calendario"}${item.hora ? ` · ${item.hora}` : ""}\n🎯 <b>Formato:</b> ${item.tipo}${prodTag}\n${item.link ? `🔗 Recursos: ${item.link}\n` : ""}${item.notas ? `📝 Brief: ${item.notas}` : ""}\n\n👉 <i>Revisa y aprueba en la app para notificar al CM asignado.</i>`;
   };
 
+  // Drag & Drop handler en Calendario Semanal (mueve la tarea de día en Supabase)
+  const handleDropOnDay = async (targetDia) => {
+    setDragOverDia(null);
+    if (!draggedId || isCM) return;
+    const item = compromisos.find(c => c.id === draggedId);
+    setDraggedId(null);
+    if (!item || item.dia === targetDia) return;
+
+    // Si tiene una semana seleccionada concreta, calcular también la nueva fecha ISO exacta de ese día
+    let nuevasFechas = item.fechasEspecificas || [];
+    const targetDayIdx = DIAS.indexOf(targetDia);
+    if (targetDayIdx !== -1 && item.semanaInicio && item.semanaInicio !== "ALL") {
+      const nuevaFechaISO = addDaysISO(item.semanaInicio, targetDayIdx);
+      if (nuevasFechas.length <= 1) {
+        nuevasFechas = [nuevaFechaISO];
+      }
+    }
+
+    const updatedItem = {
+      ...item,
+      dia: targetDia,
+      recurrencia: item.recurrencia === "Diario" ? "Una vez" : item.recurrencia,
+      fechasEspecificas: nuevasFechas,
+    };
+
+    // Actualización optimista inmediata en pantalla
+    setCompromisos(prev => prev.map(c => c.id === item.id ? updatedItem : c));
+
+    const { error } = await supabase.from("compromisos").update(toDB(updatedItem)).eq("id", item.id);
+    if (error) {
+      showToast("No se pudo mover la fecha: " + error.message, "error");
+      fetchAll();
+    } else {
+      showToast(`"${item.titulo}" movido a ${targetDia} ✓`);
+    }
+  };
+
   const handleSubmit = async () => {
-    if (isCM) return; // Seguridad extra: CMs no editan ni crean solicitudes
+    if (isCM) return;
 
     let diaFinal = form.dia;
     let semanaFinal = form.semanaInicio || selectedWeek || currentMonday;
@@ -726,7 +836,7 @@ export default function App() {
       }
     }
 
-    setSelectedWeek(semanaFinal);
+    if (selectedWeek !== "ALL") setSelectedWeek(semanaFinal);
     await fetchAll();
     setForm({ ...emptyForm, semanaInicio: semanaFinal });
     setEditId(null);
@@ -777,7 +887,6 @@ export default function App() {
     }
   };
 
-  // Agregar testigo de publicación (habilitado para Admin, CM y Solicitantes)
   const handleAddTestigo = async () => {
     if (!detailItem) return;
     const cleanUrl = nuevoTestigoUrl.trim();
@@ -798,7 +907,6 @@ export default function App() {
     const updatedItem = {
       ...detailItem,
       testigos: [...(detailItem.testigos || []), nuevoEntry],
-      // Si un CM sube testigo y estaba Pendiente/En proceso, opcionalmente lo dejamos listo o lo puede marcar Publicado
     };
 
     const { error } = await supabase.from("compromisos").update(toDB(updatedItem)).eq("id", detailItem.id);
@@ -856,7 +964,6 @@ export default function App() {
   }, [form.cuentas, form.canales, form.dia, getOcupacion, editId]);
 
   const filtered = useMemo(() => compromisosSemana.filter(c => {
-    // Si el usuario tiene activo "Ocultar realizados" y no filtró explícitamente por "✅ Publicado"
     if (ocultarCompletados && !filtros.estatus && c.estatus === "✅ Publicado") {
       return false;
     }
@@ -898,18 +1005,18 @@ export default function App() {
     navigator.clipboard.writeText(csv).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      showToast("CSV de la semana copiado — pégalo en Google Sheets ✓");
+      showToast("CSV copiado — pégalo en Google Sheets ✓");
     });
   };
 
   const sendWeeklyReminder = () => {
     const aprobados = compromisosSemana.filter(c => c.estatus !== "📥 Por revisar en junta" && c.estatus !== "⏸️ Reprogramado / Rechazado");
-    const semTxt = selectedWeek === "ALL" ? "Histórico completo" : `Semana ${formatWeekRange(selectedWeek)}`;
+    const semTxt = selectedWeek === "ALL" ? "Todas las tareas registradas" : `Semana ${formatWeekRange(selectedWeek)}`;
     const lines = aprobados.map(c => {
       const menciones = (c.cms || []).map(cm => CM_TELEGRAM[cm] || cm).join(" ");
       return `• [${c.dia}${c.hora ? ` ${c.hora}` : ""}] ${(c.cuentas || []).join(", ")} (${(c.canales || []).join("/")}) — ${c.titulo} → ${(c.cms || []).join(", ")} ${menciones} ${c.estatus}`;
     }).join("\n");
-    const msg = `📋 <b>Parrilla Comercial</b>\n<i>${semTxt}</i>\n\n${lines || "Sin compromisos aprobados en esta semana."}`;
+    const msg = `📋 <b>Parrilla Comercial</b>\n<i>${semTxt}</i>\n\n${lines || "Sin compromisos aprobados en esta vista."}`;
     sendTelegram(msg);
     showToast("Resumen enviado a Telegram ✓");
   };
@@ -1005,7 +1112,6 @@ export default function App() {
       {detailItem && (
         <div onClick={() => setDetailItemId(null)} style={{ position: "fixed", inset: 0, background: "rgba(0, 27, 58, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9997, padding: 16 }}>
           <div onClick={e => e.stopPropagation()} style={{ background: "#FFFFFF", borderRadius: 16, maxWidth: 680, width: "100%", maxHeight: "90vh", overflowY: "auto", border: "1px solid #CBD5E1", boxShadow: "0 24px 48px rgba(0,27,58,0.28)" }}>
-            {/* Modal Header */}
             <div style={{ background: "#002B5C", color: "#FFFFFF", padding: "18px 24px", borderBottom: "3px solid #CE1126", display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
               <div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
@@ -1028,9 +1134,7 @@ export default function App() {
               <button onClick={() => setDetailItemId(null)} style={{ background: "rgba(255,255,255,0.15)", border: "none", color: "#FFFFFF", width: 32, height: 32, borderRadius: 8, fontSize: 16, cursor: "pointer", flexShrink: 0 }}>✕</button>
             </div>
 
-            {/* Modal Body */}
             <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
-              {/* Control de Estatus directo dentro del detalle */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#F8FAFC", padding: "12px 16px", borderRadius: 10, border: "1px solid #E2E8F0", flexWrap: "wrap", gap: 10 }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase" }}>Estatus operativo</div>
@@ -1050,7 +1154,6 @@ export default function App() {
                 )}
               </div>
 
-              {/* Grid de metadatos */}
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
                 <div style={{ background: "#F8FAFC", padding: 12, borderRadius: 10, border: "1px solid #E2E8F0" }}>
                   <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", marginBottom: 4 }}>CUENTA(S)</div>
@@ -1080,7 +1183,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Brief / Instrucciones completas */}
               <div>
                 <div style={{ fontSize: 11, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", marginBottom: 6 }}>📝 Brief / Copy / Instrucciones completas</div>
                 <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: 14, fontSize: 13, color: "#1E293B", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>
@@ -1088,7 +1190,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Link de Recursos / Drive / ClickUp */}
               <div>
                 <div style={{ fontSize: 11, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", marginBottom: 6 }}>📂 Recursos / Materiales para publicar</div>
                 {detailItem.link ? (
@@ -1101,7 +1202,6 @@ export default function App() {
                 )}
               </div>
 
-              {/* Especificaciones de Producción si aplica */}
               {detailItem.requiereProduccion && (
                 <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 10, padding: 14 }}>
                   <div style={{ fontSize: 12, fontWeight: 800, color: "#B45309", marginBottom: 8 }}>🎬 DETALLES DE PRODUCCIÓN BRANDED CONTENT</div>
@@ -1123,7 +1223,7 @@ export default function App() {
                 </div>
               )}
 
-              {/* SECCIÓN DE TESTIGOS DE PUBLICACIÓN (HABILITADO PARA TODOS LOS ROLES) */}
+              {/* TESTIGOS DE PUBLICACIÓN */}
               <div style={{ borderTop: "2px solid #E2E8F0", paddingTop: 18 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                   <div style={{ fontSize: 13, fontWeight: 800, color: "#002B5C" }}>
@@ -1132,7 +1232,6 @@ export default function App() {
                   <span style={{ fontSize: 11, color: "#64748B" }}>Disponible para CMs, Branded Content y Áreas</span>
                 </div>
 
-                {/* Listado de testigos ya cargados */}
                 {(detailItem.testigos || []).length > 0 ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 14 }}>
                     {detailItem.testigos.map(t => (
@@ -1161,7 +1260,6 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Formulario rápido para subir testigo */}
                 <div style={{ background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C" }}>➕ AGREGAR LINK TESTIGO DE PUBLICACIÓN</div>
                   <div style={{ display: "grid", gridTemplateColumns: "140px 1fr", gap: 8 }}>
@@ -1188,7 +1286,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Footer Modal */}
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 10, borderTop: "1px solid #E2E8F0" }}>
                 <div>
                   {(isAdmin || (isMKT && detailItem.estatus === "📥 Por revisar en junta")) && (
@@ -1238,7 +1335,7 @@ export default function App() {
 
       {/* HEADER */}
       <div style={{ background: "#002B5C", borderBottom: "3px solid #CE1126", padding: "0 24px" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 64, flexWrap: "wrap", gap: 10, padding: "8px 0" }}>
+        <div style={{ maxWidth: 1260, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 64, flexWrap: "wrap", gap: 10, padding: "8px 0" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <div style={{ width: 38, height: 38, borderRadius: 10, background: "#CE1126", border: "2px solid #FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>⚽</div>
             <div>
@@ -1249,7 +1346,7 @@ export default function App() {
                 </span>
               </div>
               <div style={{ fontSize: 11, color: "#CBD5E1" }}>
-                {selectedWeek === "ALL" ? "Todas las semanas" : `Semana ${formatWeekRange(selectedWeek)}`} · En vivo
+                {selectedWeek === "ALL" ? `Todas las tareas (${compromisos.length})` : `Semana ${formatWeekRange(selectedWeek)}`} · En vivo
               </div>
             </div>
           </div>
@@ -1289,7 +1386,7 @@ export default function App() {
 
       {/* BARRA RÁPIDA DE SEMÁFORO DE LA SEMANA */}
       <div style={{ background: "#FFFFFF", borderBottom: "1px solid #E2E8F0", padding: "10px 24px" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ maxWidth: 1260, margin: "0 auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <span style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", textTransform: "uppercase", letterSpacing: 0.5, marginRight: 4 }}>
             🚦 Semáforo activo:
           </span>
@@ -1320,26 +1417,38 @@ export default function App() {
         </div>
       </div>
 
-      {/* NAV + SELECTOR GLOBAL DE SEMANA */}
+      {/* NAV + SELECTOR GLOBAL DE SEMANA + BOTÓN VER TODAS LAS TAREAS */}
       <div style={{ background: "#FFFFFF", borderBottom: "1px solid #E2E8F0", padding: "0 24px", boxShadow: "0 2px 6px rgba(0,43,92,0.04)" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-          <div style={{ display: "flex", gap: 4, overflowX: "auto" }}>
+        <div style={{ maxWidth: 1260, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+          <div style={{ display: "flex", gap: 2, overflowX: "auto" }}>
             {[
-              ["tabla", "📋 Parrilla & Junta"],
-              ["semaforo", "🚦 Cupos & Disponibilidad"],
+              ["tabla", "📋 Lista & Junta"],
+              ["calendario", "🗓️ Calendario (Drag & Drop)"],
+              ["semaforo", "🚦 Cupos & Reglas"],
               ...(!isCM ? [["form", editId ? "✏️ Editar Solicitud" : (isAdmin ? "➕ Nuevo Compromiso" : "➕ Solicitar Espacio")]] : []),
               ["resumen", "📊 Auditoría & Métricas"]
             ].map(([v, label]) => (
               <button key={v} onClick={() => { setView(v); if (v !== "form") { setForm({ ...emptyForm, semanaInicio: selectedWeek === "ALL" ? currentMonday : selectedWeek }); setEditId(null); } }}
-                style={{ padding: "14px 18px", background: "transparent", border: "none", color: view === v ? "#CE1126" : "#475569", fontWeight: view === v ? 800 : 600, fontSize: 14, cursor: "pointer", borderBottom: view === v ? "3px solid #CE1126" : "3px solid transparent", whiteSpace: "nowrap" }}>
+                style={{ padding: "14px 16px", background: "transparent", border: "none", color: view === v ? "#CE1126" : "#475569", fontWeight: view === v ? 800 : 600, fontSize: 13.5, cursor: "pointer", borderBottom: view === v ? "3px solid #CE1126" : "3px solid transparent", whiteSpace: "nowrap" }}>
                 {label}
               </button>
             ))}
           </div>
 
-          {/* Selector de Semana */}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0" }}>
-            <span style={{ fontSize: 11, fontWeight: 800, color: "#002B5C", textTransform: "uppercase" }}>🗓️ Semana:</span>
+          {/* Selector de Semana + Botón directo "Ver todas las tareas" */}
+          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 0", flexWrap: "wrap" }}>
+            <button
+              onClick={() => setSelectedWeek(selectedWeek === "ALL" ? currentMonday : "ALL")}
+              style={{
+                background: selectedWeek === "ALL" ? "#002B5C" : "#FFFFFF",
+                border: "1px solid #002B5C",
+                color: selectedWeek === "ALL" ? "#FFFFFF" : "#002B5C",
+                borderRadius: 8, padding: "6px 11px", fontSize: 12, fontWeight: 700, cursor: "pointer"
+              }}
+            >
+              {selectedWeek === "ALL" ? `✓ Viendo todas (${compromisos.length})` : `📚 Ver todas (${compromisos.length})`}
+            </button>
+
             <select
               value={selectedWeek}
               onChange={e => setSelectedWeek(e.target.value)}
@@ -1348,89 +1457,94 @@ export default function App() {
               {weekOptions.map(w => (
                 <option key={w.mondayISO} value={w.mondayISO}>{w.label}</option>
               ))}
-              <option value="ALL">📚 Ver histórico completo (todas las semanas)</option>
+              <option value="ALL">📚 Todas las semanas (Histórico completo)</option>
             </select>
           </div>
         </div>
       </div>
 
-      <div style={{ maxWidth: 1180, margin: "0 auto", padding: 24 }}>
+      <div style={{ maxWidth: 1260, margin: "0 auto", padding: 24 }}>
         {loading ? (
           <div style={{ textAlign: "center", padding: "80px 0", color: "#64748B" }}>Cargando base de datos en vivo...</div>
         ) : (
           <>
-            {/* ─── VISTA 1: TABLA / PARRILLA Y BANDEJA DE JUNTA ─── */}
+            {/* BARRA DE FILTROS COMPARTIDA PARA LISTA Y CALENDARIO */}
+            {(view === "tabla" || view === "calendario") && (
+              <div style={{ display: "flex", gap: 10, marginBottom: 18, flexWrap: "wrap", alignItems: "center" }}>
+                {[
+                  ["cuenta", "Cuenta", CUENTAS],
+                  ["canal", "Canal", CANALES],
+                  ["area", "Área", AREAS_SOLICITANTES],
+                  ["cm", "CM", CMS],
+                  ["estatus", "Estatus", ESTATUS]
+                ].map(([k, label, opts]) => (
+                  <select key={k} value={filtros[k]} onChange={e => setFiltros(p => ({ ...p, [k]: e.target.value }))}
+                    style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", color: filtros[k] ? "#002B5C" : "#475569", fontWeight: filtros[k] ? 700 : 500, borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>
+                    <option value="">{label}: Todos</option>
+                    {opts.map(o => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                ))}
+
+                <button
+                  onClick={() => setOcultarCompletados(v => !v)}
+                  style={{
+                    background: ocultarCompletados ? "#EFF6FF" : "#F0FDF4",
+                    border: `1px solid ${ocultarCompletados ? "#93C5FD" : "#86EFAC"}`,
+                    color: ocultarCompletados ? "#002B5C" : "#166534",
+                    borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer"
+                  }}
+                >
+                  {ocultarCompletados
+                    ? `👁️ Ocultando publicados (${realizadosSemana.length})`
+                    : `✅ Mostrando publicados (${realizadosSemana.length})`}
+                </button>
+
+                {(filtros.cuenta || filtros.canal || filtros.area || filtros.cm || filtros.estatus) && (
+                  <button onClick={() => setFiltros({ cuenta: "", canal: "", cm: "", area: "", estatus: "" })}
+                    style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#475569", borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>
+                    ✕ Limpiar
+                  </button>
+                )}
+
+                {!isCM && (
+                  <button onClick={() => { setForm({ ...emptyForm, semanaInicio: selectedWeek === "ALL" ? currentMonday : selectedWeek }); setEditId(null); setView("form"); }}
+                    style={{ marginLeft: "auto", background: "#CE1126", border: "none", color: "#fff", borderRadius: 8, padding: "8px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                    {isAdmin ? "+ Agregar compromiso" : "+ Nueva solicitud"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* ─── VISTA 1: LISTA & JUNTA ─── */}
             {view === "tabla" && (
               <div>
-                <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
-                  {[
-                    ["cuenta", "Cuenta", CUENTAS],
-                    ["canal", "Canal", CANALES],
-                    ["area", "Área", AREAS_SOLICITANTES],
-                    ["cm", "CM", CMS],
-                    ["estatus", "Estatus", ESTATUS]
-                  ].map(([k, label, opts]) => (
-                    <select key={k} value={filtros[k]} onChange={e => setFiltros(p => ({ ...p, [k]: e.target.value }))}
-                      style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", color: filtros[k] ? "#002B5C" : "#475569", fontWeight: filtros[k] ? 700 : 500, borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>
-                      <option value="">{label}: Todos</option>
-                      {opts.map(o => <option key={o} value={o}>{o}</option>)}
-                    </select>
-                  ))}
-
-                  {/* Toggle para ocultar/mostrar los ya publicados */}
-                  <button
-                    onClick={() => setOcultarCompletados(v => !v)}
-                    style={{
-                      background: ocultarCompletados ? "#EFF6FF" : "#F0FDF4",
-                      border: `1px solid ${ocultarCompletados ? "#93C5FD" : "#86EFAC"}`,
-                      color: ocultarCompletados ? "#002B5C" : "#166534",
-                      borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer"
-                    }}
-                  >
-                    {ocultarCompletados
-                      ? `👁️ Ocultando publicados (${realizadosSemana.length})`
-                      : `✅ Mostrando publicados (${realizadosSemana.length})`}
-                  </button>
-
-                  {(filtros.cuenta || filtros.canal || filtros.area || filtros.cm || filtros.estatus) && (
-                    <button onClick={() => setFiltros({ cuenta: "", canal: "", cm: "", area: "", estatus: "" })}
-                      style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#475569", borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>
-                      ✕ Limpiar
-                    </button>
-                  )}
-
-                  {!isCM && (
-                    <button onClick={() => { setForm({ ...emptyForm, semanaInicio: selectedWeek === "ALL" ? currentMonday : selectedWeek }); setEditId(null); setView("form"); }}
-                      style={{ marginLeft: "auto", background: "#CE1126", border: "none", color: "#fff", borderRadius: 8, padding: "8px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-                      {isAdmin ? "+ Agregar compromiso" : "+ Nueva solicitud"}
-                    </button>
-                  )}
-                </div>
-
                 {filtered.length === 0 ? (
                   <div style={{ textAlign: "center", padding: "70px 20px", background: "#FFFFFF", borderRadius: 14, border: "1px solid #E2E8F0", color: "#64748B" }}>
                     <div style={{ fontSize: 44, marginBottom: 10 }}>📭</div>
                     <div style={{ fontSize: 16, fontWeight: 700, color: "#002B5C" }}>
-                      Sin pendientes visibles en esta semana
+                      Sin pendientes visibles en esta vista
                     </div>
                     <div style={{ fontSize: 13, marginTop: 6 }}>
                       {realizadosSemana.length > 0 && ocultarCompletados
                         ? `Hay ${realizadosSemana.length} publicación(es) ya cumplida(s) oculta(s). Haz clic en "Ocultando publicados" arriba para verlas.`
-                        : "Cambia el selector de semana arriba o registra una nueva solicitud."}
+                        : "Cambia la semana arriba, haz clic en 'Ver todas' o registra una nueva solicitud."}
                     </div>
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                    {DIAS.map(dia => {
+                    {DIAS.map((dia, idx) => {
                       const diaCompromisos = filtered.filter(c =>
                         c.dia === dia ||
                         c.recurrencia === "Diario" ||
                         (c.recurrencia === "Personalizado" && c.diasPersonalizados?.includes(dia))
                       );
                       if (diaCompromisos.length === 0) return null;
+                      const fechaCol = formatDayColumnDate(selectedWeek, idx);
                       return (
                         <div key={dia}>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, paddingLeft: 4 }}>{dia}</div>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, paddingLeft: 4 }}>
+                            {dia} {fechaCol ? `· ${fechaCol}` : ""}
+                          </div>
                           {diaCompromisos.map(c => {
                             const firstCuenta = c.cuentas?.[0] || "";
                             const col = COLORES_CUENTA[firstCuenta] || { bg: "#FFFFFF", accent: "#002B5C", light: "#F8FAFC" };
@@ -1555,7 +1669,162 @@ export default function App() {
               </div>
             )}
 
-            {/* ─── VISTA 2: TABLERO DE CUPOS Y DISPONIBILIDAD (JUNTA DE LUNES) ─── */}
+            {/* ─── VISTA 2: CALENDARIO SEMANAL ESTILO CLICKUP CON DRAG & DROP ─── */}
+            {view === "calendario" && (
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: 18, color: "#002B5C" }}>
+                      🗓️ Tablero Semanal · {selectedWeek === "ALL" ? "Todas las semanas" : formatWeekRange(selectedWeek)}
+                    </div>
+                    <div style={{ fontSize: 12, color: "#475569" }}>
+                      {isCM
+                        ? "Haz clic en cualquier tarjeta para ver el brief, abrir recursos o subir links testigo."
+                        : "Arrastra y suelta (Drag & Drop) cualquier tarjeta entre columnas para reacomodar días en la junta del lunes."}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Grid horizontal de 7 columnas (Lunes a Domingo) */}
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(175px, 1fr))", gap: 10, overflowX: "auto", paddingBottom: 12, alignItems: "start" }}>
+                  {DIAS.map((dia, idx) => {
+                    const colItems = filtered.filter(c =>
+                      c.dia === dia ||
+                      c.recurrencia === "Diario" ||
+                      (c.recurrencia === "Personalizado" && c.diasPersonalizados?.includes(dia))
+                    );
+                    const fechaStr = formatDayColumnDate(selectedWeek, idx);
+                    const isOver = dragOverDia === dia;
+
+                    return (
+                      <div
+                        key={dia}
+                        onDragOver={e => {
+                          if (isCM) return;
+                          e.preventDefault();
+                          if (dragOverDia !== dia) setDragOverDia(dia);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverDia === dia) setDragOverDia(null);
+                        }}
+                        onDrop={e => {
+                          e.preventDefault();
+                          handleDropOnDay(dia);
+                        }}
+                        style={{
+                          background: isOver ? "#EFF6FF" : "#FFFFFF",
+                          border: isOver ? "2px dashed #CE1126" : "1px solid #CBD5E1",
+                          borderRadius: 12,
+                          minHeight: 460,
+                          display: "flex",
+                          flexDirection: "column",
+                          boxShadow: "0 2px 6px rgba(0,43,92,0.04)",
+                          transition: "all 0.15s"
+                        }}
+                      >
+                        {/* Cabecera de columna */}
+                        <div style={{ background: "#002B5C", color: "#FFFFFF", padding: "10px 12px", borderRadius: "11px 11px 0 0", borderBottom: "2px solid #CE1126", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <div>
+                            <div style={{ fontWeight: 800, fontSize: 13 }}>{dia}</div>
+                            {fechaStr && <div style={{ fontSize: 10, color: "#CBD5E1" }}>{fechaStr}</div>}
+                          </div>
+                          <span style={{ background: "rgba(255,255,255,0.18)", color: "#FFFFFF", fontSize: 11, fontWeight: 800, padding: "2px 7px", borderRadius: 12 }}>
+                            {colItems.length}
+                          </span>
+                        </div>
+
+                        {/* Tarjetas dentro del día */}
+                        <div style={{ padding: 8, display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
+                          {colItems.length === 0 ? (
+                            <div style={{ textAlign: "center", padding: "32px 8px", color: "#94A3B8", fontSize: 11, border: "1px dashed #E2E8F0", borderRadius: 8 }}>
+                              {isOver ? "Soltar aquí" : "Sin publicaciones"}
+                            </div>
+                          ) : (
+                            colItems.map(c => {
+                              const firstCuenta = c.cuentas?.[0] || "";
+                              const col = COLORES_CUENTA[firstCuenta] || { accent: "#002B5C", light: "#F8FAFC" };
+                              const isJunta = c.estatus === "📥 Por revisar en junta";
+                              const numTestigos = (c.testigos || []).length;
+
+                              return (
+                                <div
+                                  key={`${dia}-${c.id}`}
+                                  draggable={!isCM}
+                                  onDragStart={() => setDraggedId(c.id)}
+                                  onDragEnd={() => { setDraggedId(null); setDragOverDia(null); }}
+                                  onClick={() => setDetailItemId(c.id)}
+                                  style={{
+                                    background: isJunta ? "#EFF6FF" : "#F8FAFC",
+                                    border: `1px solid ${isJunta ? "#93C5FD" : "#E2E8F0"}`,
+                                    borderLeft: `4px solid ${isJunta ? "#002B5C" : col.accent}`,
+                                    borderRadius: 9,
+                                    padding: "9px 10px",
+                                    cursor: isCM ? "pointer" : "grab",
+                                    opacity: draggedId === c.id ? 0.45 : 1,
+                                    boxShadow: "0 1px 3px rgba(0,0,0,0.05)"
+                                  }}
+                                >
+                                  {/* Badges superiores */}
+                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4, marginBottom: 4, flexWrap: "wrap" }}>
+                                    <span style={{ fontSize: 10, fontWeight: 800, color: col.accent }}>
+                                      {(c.cuentas || []).join(" · ")}
+                                    </span>
+                                    {c.esExtemporaneo && (
+                                      <span style={{ fontSize: 9, fontWeight: 800, background: "#CE1126", color: "#FFFFFF", padding: "1px 5px", borderRadius: 4 }}>
+                                        URGENTE
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {/* Título */}
+                                  <div style={{ fontWeight: 800, fontSize: 12.5, color: "#0F172A", lineHeight: 1.3, marginBottom: 5 }}>
+                                    {c.titulo}
+                                  </div>
+
+                                  {/* Canales y hora */}
+                                  <div style={{ fontSize: 10.5, color: "#475569", marginBottom: 5 }}>
+                                    {c.hora ? `🕒 ${c.hora} · ` : ""}{(c.canales || []).join(", ")}
+                                  </div>
+
+                                  {/* Área y Producción */}
+                                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginBottom: 6 }}>
+                                    <span style={{ fontSize: 10, fontWeight: 700, background: "#E0E7FF", color: "#002B5C", padding: "1px 6px", borderRadius: 4 }}>
+                                      {c.areaSolicitante || "MKT"}
+                                    </span>
+                                    {c.requiereProduccion && (
+                                      <span style={{ fontSize: 10, fontWeight: 700, background: "#FEF3C7", color: "#B45309", padding: "1px 6px", borderRadius: 4 }}>
+                                        🎬 Prod
+                                      </span>
+                                    )}
+                                    {numTestigos > 0 && (
+                                      <span style={{ fontSize: 10, fontWeight: 700, background: "#DCFCE7", color: "#166534", padding: "1px 6px", borderRadius: 4 }}>
+                                        🔗 {numTestigos}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {/* Pie de tarjeta: CM + Estatus */}
+                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 5, borderTop: "1px solid #E2E8F0", fontSize: 10.5 }}>
+                                    <span style={{ fontWeight: 700, color: "#002B5C" }}>
+                                      {(c.cms || []).length > 0 ? c.cms.join(", ") : "Sin CM"}
+                                    </span>
+                                    <span style={{ color: c.estatus === "✅ Publicado" ? "#166534" : isJunta ? "#002B5C" : "#B45309", fontWeight: 700 }}>
+                                      {c.estatus.split(" ")[0]}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ─── VISTA 3: TABLERO DE CUPOS Y CONFIGURADOR DE REGLAS (ADMIN) ─── */}
             {view === "semaforo" && (
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
@@ -1564,7 +1833,7 @@ export default function App() {
                       Tablero de Ventanas Disponibles · {selectedWeek === "ALL" ? "Global" : formatWeekRange(selectedWeek)}
                     </div>
                     <div style={{ fontSize: 13, color: "#475569", marginTop: 2 }}>
-                      Visualiza cuántos espacios quedan libres por cuenta y canal en la semana seleccionada.
+                      Visualiza cuántos espacios quedan libres por cuenta y canal según el semáforo activo.
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -1615,10 +1884,89 @@ export default function App() {
                     );
                   })}
                 </div>
+
+                {/* PANEL DE CONFIGURACIÓN DE CUPOS MÁXIMOS (SOLO ADMIN) */}
+                {isAdmin && (
+                  <div style={{ marginTop: 32, background: "#FFFFFF", border: "1px solid #93C5FD", borderRadius: 16, padding: 24, boxShadow: "0 4px 16px rgba(0,43,92,0.06)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 12 }}>
+                      <div>
+                        <div style={{ fontWeight: 800, fontSize: 18, color: "#002B5C" }}>
+                          ⚙️ Configurar Máximo de Publicaciones por Cuenta y Semáforo (Admin)
+                        </div>
+                        <div style={{ fontSize: 13, color: "#475569", marginTop: 2 }}>
+                          Ajusta aquí cuántas publicaciones diarias permite cada canal en Verde, Amarillo o Rojo sin editar código. Pon <b>0</b> para bloquear el canal.
+                        </div>
+                      </div>
+
+                      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                        <select
+                          value={editQuotaAccount}
+                          onChange={e => setEditQuotaAccount(e.target.value)}
+                          style={{ background: "#EFF6FF", border: "1px solid #002B5C", color: "#002B5C", fontWeight: 800, borderRadius: 8, padding: "8px 14px", fontSize: 13 }}
+                        >
+                          {CUENTAS.map(cu => <option key={cu} value={cu}>{cu}</option>)}
+                        </select>
+                        <button onClick={resetQuotasDefault} disabled={savingQuotas}
+                          style={{ background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#475569", borderRadius: 8, padding: "8px 12px", fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
+                          Restaurar base
+                        </button>
+                        <button onClick={saveQuotasToSupabase} disabled={savingQuotas}
+                          style={{ background: "#CE1126", border: "none", color: "#FFFFFF", borderRadius: 8, padding: "8px 18px", fontSize: 13, fontWeight: 800, cursor: "pointer" }}>
+                          {savingQuotas ? "Guardando..." : "💾 Guardar reglas en nube"}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div style={{ overflowX: "auto" }}>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                        <thead>
+                          <tr style={{ background: "#002B5C", color: "#FFFFFF", textAlign: "left" }}>
+                            <th style={{ padding: "10px 14px", borderRadius: "8px 0 0 0" }}>Canal de {editQuotaAccount}</th>
+                            <th style={{ padding: "10px 14px", textAlign: "center" }}>🟢 Semáforo Verde</th>
+                            <th style={{ padding: "10px 14px", textAlign: "center" }}>🟡 Semáforo Amarillo</th>
+                            <th style={{ padding: "10px 14px", textAlign: "center", borderRadius: "0 8px 0 0" }}>🔴 Semáforo Rojo</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(CANALES_POR_CUENTA[editQuotaAccount] || []).map((ca, idx) => (
+                            <tr key={ca} style={{ background: idx % 2 === 0 ? "#F8FAFC" : "#FFFFFF", borderBottom: "1px solid #E2E8F0" }}>
+                              <td style={{ padding: "10px 14px", fontWeight: 700, color: "#0F172A" }}>{ca}</td>
+                              {["verde", "amarillo", "rojo"].map(st => {
+                                const val = cuotasSemaforo[editQuotaAccount]?.[st]?.[ca] ?? 0;
+                                return (
+                                  <td key={st} style={{ padding: "8px 14px", textAlign: "center" }}>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={20}
+                                      value={val}
+                                      onChange={e => handleQuotaChange(editQuotaAccount, st, ca, e.target.value)}
+                                      style={{
+                                        width: 72,
+                                        textAlign: "center",
+                                        background: val === 0 ? "#FEE2E2" : "#FFFFFF",
+                                        border: `1px solid ${val === 0 ? "#FCA5A5" : "#CBD5E1"}`,
+                                        color: val === 0 ? "#991B1B" : "#002B5C",
+                                        fontWeight: 800,
+                                        borderRadius: 6,
+                                        padding: "6px 8px",
+                                        fontSize: 14
+                                      }}
+                                    />
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* ─── VISTA 3: FORMULARIO DE SOLICITUD / COMPROMISO (BLOQUEADO PARA CMs) ─── */}
+            {/* ─── VISTA 4: FORMULARIO DE SOLICITUD / COMPROMISO (BLOQUEADO PARA CMs) ─── */}
             {view === "form" && !isCM && (
               <div style={{ maxWidth: 720, margin: "0 auto" }}>
                 <div style={{ fontWeight: 800, fontSize: 22, color: "#002B5C", marginBottom: 4 }}>
@@ -1640,7 +1988,6 @@ export default function App() {
                 )}
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                  {/* SEMANA DE SOLICITUD */}
                   <div style={{ gridColumn: "1/-1", background: "#EFF6FF", border: "1px solid #93C5FD", borderRadius: 10, padding: 14 }}>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 800, textTransform: "uppercase" }}>🗓️ Semana objetivo de publicación *</div>
                     <select value={form.semanaInicio || currentMonday} onChange={e => f("semanaInicio", e.target.value)}
@@ -1651,14 +1998,12 @@ export default function App() {
                     </select>
                   </div>
 
-                  {/* TÍTULO */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Título de la necesidad / campaña *</div>
                     <input value={form.titulo} onChange={e => f("titulo", e.target.value)} placeholder="Ej. Venta boletos vs América, Activación Caliente, Copa Chivas..."
                       style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
                   </div>
 
-                  {/* ÁREA SOLICITANTE */}
                   <div>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Área Solicitante *</div>
                     <select value={form.areaSolicitante} onChange={e => f("areaSolicitante", e.target.value)}
@@ -1667,14 +2012,12 @@ export default function App() {
                     </select>
                   </div>
 
-                  {/* MARCA / PATROCINADOR */}
                   <div>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Marca / Producto Interno</div>
                     <input value={form.patrocinador} onChange={e => f("patrocinador", e.target.value)} placeholder="Ej. Taquilla, Chivabono, Caliente, Puma..."
                       style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
                   </div>
 
-                  {/* FORMATO Y HORA */}
                   <div>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Formato / Tipo de contenido *</div>
                     <select value={form.tipo} onChange={e => f("tipo", e.target.value)}
@@ -1690,7 +2033,6 @@ export default function App() {
                       style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
                   </div>
 
-                  {/* EXTEMPORÁNEO */}
                   <div style={{ gridColumn: "1/-1", display: "flex", alignItems: "center", gap: 10, background: "#FFF5F5", padding: "10px 14px", borderRadius: 8, border: "1px solid #FECACA" }}>
                     <input type="checkbox" id="extemp" checked={form.esExtemporaneo} onChange={e => f("esExtemporaneo", e.target.checked)} style={{ width: 16, height: 16, accentColor: "#CE1126" }} />
                     <label htmlFor="extemp" style={{ fontSize: 13, color: "#0F172A", cursor: "pointer" }}>
@@ -1698,7 +2040,6 @@ export default function App() {
                     </label>
                   </div>
 
-                  {/* CUENTAS MULTI-SELECT */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Propiedad(es) / Cuenta(s) *</div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1719,7 +2060,6 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* CANALES MULTI-SELECT */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Canal(es) / Red(es) Social(es) * (Multi-input)</div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -1738,7 +2078,6 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* CMs (Solo Admin) */}
                   {isAdmin && (
                     <div style={{ gridColumn: "1/-1" }}>
                       <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>CM(s) Responsable(s) *</div>
@@ -1759,7 +2098,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* RECURRENCIA Y DÍA */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Frecuencia y Día de Publicación *</div>
                     <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
@@ -1797,7 +2135,6 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* FECHAS ESPECÍFICAS */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>📅 Fechas exactas (opcional — ajusta día y semana automáticamente)</div>
                     <MiniCalendar
@@ -1815,21 +2152,18 @@ export default function App() {
                     />
                   </div>
 
-                  {/* LINK RECURSOS */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Link de materiales / Drive / ClickUp</div>
                     <input value={form.link} onChange={e => f("link", e.target.value)} placeholder="https://drive.google.com/... o link de ClickUp"
                       style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
                   </div>
 
-                  {/* BRIEF / NOTAS */}
                   <div style={{ gridColumn: "1/-1" }}>
                     <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Brief / Copy / Instrucciones</div>
                     <textarea value={form.notas} onChange={e => f("notas", e.target.value)} placeholder="Objetivo comercial, copy sugerido, etiquetas, links de compra..." rows={3}
                       style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14, resize: "vertical", fontFamily: "inherit" }} />
                   </div>
 
-                  {/* ESTATUS (Solo Admin) */}
                   {isAdmin && (
                     <div style={{ gridColumn: "1/-1" }}>
                       <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Estatus</div>
@@ -1844,7 +2178,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* PRODUCCIÓN PREVIA */}
                   <div style={{ gridColumn: "1/-1", marginTop: 8 }}>
                     <div style={{ borderTop: "1px solid #CBD5E1", paddingTop: 18, marginBottom: 12 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -1949,11 +2282,11 @@ export default function App() {
               </div>
             )}
 
-            {/* ─── VISTA 4: AUDITORÍA Y MÉTRICAS (PARA CRECIMIENTO DE ÁREA) ─── */}
+            {/* ─── VISTA 5: AUDITORÍA Y MÉTRICAS (PARA CRECIMIENTO DE ÁREA) ─── */}
             {view === "resumen" && (
               <div>
                 <div style={{ marginBottom: 16, fontSize: 13, color: "#475569" }}>
-                  Mostrando métricas correspondientes a: <b style={{ color: "#002B5C" }}>{selectedWeek === "ALL" ? "Histórico completo (todas las semanas)" : `Semana ${formatWeekRange(selectedWeek)}`}</b>
+                  Mostrando métricas correspondientes a: <b style={{ color: "#002B5C" }}>{selectedWeek === "ALL" ? "Todas las tareas (histórico completo)" : `Semana ${formatWeekRange(selectedWeek)}`}</b>
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 24 }}>
@@ -2031,7 +2364,7 @@ export default function App() {
         * { box-sizing: border-box; }
         select option { background: #FFFFFF; color: #0F172A; }
         input[type="time"]::-webkit-calendar-picker-indicator { opacity: 0.6; }
-        ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: #F4F7FB; } ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; } ::-webkit-scrollbar-track { background: #F4F7FB; } ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
         button:hover { opacity: 0.9; } select:focus, input:focus, textarea:focus { outline: 1.5px solid #002B5C; }
       `}</style>
     </div>
