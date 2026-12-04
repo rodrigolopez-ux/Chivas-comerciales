@@ -1373,9 +1373,11 @@ export default function App() {
                 </button>
               </>
             )}
-            <button onClick={exportCSV} style={{ background: copied ? "#16A34A" : "rgba(255,255,255,0.12)", border: `1px solid ${copied ? "#16A34A" : "rgba(255,255,255,0.28)"}`, color: "#FFFFFF", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>
-              {copied ? "✓ Copiado" : "📋 CSV"}
-            </button>
+            {isAdmin && (
+              <button onClick={exportCSV} style={{ background: copied ? "#16A34A" : "rgba(255,255,255,0.12)", border: `1px solid ${copied ? "#16A34A" : "rgba(255,255,255,0.28)"}`, color: "#FFFFFF", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>
+                {copied ? "✓ Copiado" : "📋 CSV"}
+              </button>
+            )}
             <button onClick={() => { sessionStorage.removeItem("cc-role"); setRole(null); }}
               style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.25)", color: "#CBD5E1", borderRadius: 8, padding: "6px 10px", cursor: "pointer", fontSize: 12 }}>
               Salir
@@ -1426,7 +1428,7 @@ export default function App() {
               ["calendario", "🗓️ Calendario (Drag & Drop)"],
               ["semaforo", "🚦 Cupos & Reglas"],
               ...(!isCM ? [["form", editId ? "✏️ Editar Solicitud" : (isAdmin ? "➕ Nuevo Compromiso" : "➕ Solicitar Espacio")]] : []),
-              ["resumen", "📊 Auditoría & Métricas"]
+              ...(isAdmin ? [["resumen", "📊 Auditoría & Métricas"]] : [])
             ].map(([v, label]) => (
               <button key={v} onClick={() => { setView(v); if (v !== "form") { setForm({ ...emptyForm, semanaInicio: selectedWeek === "ALL" ? currentMonday : selectedWeek }); setEditId(null); } }}
                 style={{ padding: "14px 16px", background: "transparent", border: "none", color: view === v ? "#CE1126" : "#475569", fontWeight: view === v ? 800 : 600, fontSize: 13.5, cursor: "pointer", borderBottom: view === v ? "3px solid #CE1126" : "3px solid transparent", whiteSpace: "nowrap" }}>
@@ -2283,7 +2285,7 @@ export default function App() {
             )}
 
             {/* ─── VISTA 5: AUDITORÍA Y MÉTRICAS (PARA CRECIMIENTO DE ÁREA) ─── */}
-            {view === "resumen" && (
+            {view === "resumen" && isAdmin && (
               <div>
                 <div style={{ marginBottom: 16, fontSize: 13, color: "#475569" }}>
                   Mostrando métricas correspondientes a: <b style={{ color: "#002B5C" }}>{selectedWeek === "ALL" ? "Todas las tareas (histórico completo)" : `Semana ${formatWeekRange(selectedWeek)}`}</b>
