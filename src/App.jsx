@@ -92,9 +92,9 @@ const CUOTAS_SEMAFORO = {
 };
 
 const SEMAFORO_META = {
-  verde:    { label: "🟢 Triunfo / Positivo", short: "🟢 Verde", bg: "#14532d", border: "#166534", text: "#86efac" },
-  amarillo: { label: "🟡 Empate / Neutral",  short: "🟡 Amarillo", bg: "#713f12", border: "#854d0e", text: "#fde047" },
-  rojo:     { label: "🔴 Derrota / Crisis",   short: "🔴 Rojo", bg: "#7f1d1d", border: "#991b1b", text: "#fca5a5" },
+  verde:    { label: "🟢 Triunfo / Positivo", short: "🟢 Verde", bg: "#DCFCE7", border: "#86EFAC", text: "#166534" },
+  amarillo: { label: "🟡 Empate / Neutral",  short: "🟡 Amarillo", bg: "#FEF9C3", border: "#FDE047", text: "#854D0E" },
+  rojo:     { label: "🔴 Derrota / Crisis",   short: "🔴 Rojo", bg: "#FEE2E2", border: "#FCA5A5", text: "#991B1B" },
 };
 
 const AREAS_SOLICITANTES = [
@@ -132,14 +132,14 @@ const PROD_TIPOS = ["Video", "Foto", "Foto + Video", "Gráfico / Motion"];
 const PROD_FORMATOS = ["Vertical (9:16)", "Horizontal (16:9)", "Cuadrado / Feed (4:5)", "Multi-formato"];
 
 const COLORES_CUENTA = {
-  "Chivas":          { bg: "#1a0a0a", accent: "#BD0000", light: "#2a0a0a" },
-  "CHIVASTV":        { bg: "#1a0a0a", accent: "#E11D48", light: "#2d0f15" },
-  "Estadio AKRON":   { bg: "#0a0f1a", accent: "#0284C7", light: "#0f1a2d" },
-  "Chivas Femenil":  { bg: "#1a0a14", accent: "#DB2777", light: "#2d0f20" },
-  "Tapatío":         { bg: "#0d0a1a", accent: "#7C3AED", light: "#1a0f2d" },
-  "Chivas en Inglés":{ bg: "#0a1a12", accent: "#059669", light: "#0f2d1a" },
-  "Rebaño Chivas":   { bg: "#1a150a", accent: "#D97706", light: "#2d200f" },
-  "Chivas Esports":  { bg: "#0a0d1a", accent: "#4F46E5", light: "#0f122d" },
+  "Chivas":          { bg: "#FFFFFF", accent: "#CE1126", light: "#FFF5F5" },
+  "CHIVASTV":        { bg: "#FFFFFF", accent: "#B91C1C", light: "#FEF2F2" },
+  "Estadio AKRON":   { bg: "#FFFFFF", accent: "#002B5C", light: "#F0F6FF" },
+  "Chivas Femenil":  { bg: "#FFFFFF", accent: "#BE185D", light: "#FDF2F8" },
+  "Tapatío":         { bg: "#FFFFFF", accent: "#1D4ED8", light: "#EFF6FF" },
+  "Chivas en Inglés":{ bg: "#FFFFFF", accent: "#047857", light: "#ECFDF5" },
+  "Rebaño Chivas":   { bg: "#FFFFFF", accent: "#B45309", light: "#FFFBEB" },
+  "Chivas Esports":  { bg: "#FFFFFF", accent: "#1E3A8A", light: "#EEF2FF" },
 };
 
 const RECURRENCIAS = ["Una vez", "Semanal", "Diario", "Personalizado"];
@@ -300,15 +300,15 @@ function MiniCalendar({ selected, onChange }) {
   const today = new Date().toISOString().split("T")[0];
 
   return (
-    <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: 12, padding: 16, userSelect: "none" }}>
+    <div style={{ background: "#FFFFFF", border: "1px solid #D6E0EC", borderRadius: 12, padding: 16, userSelect: "none" }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-        <button type="button" onClick={() => setViewDate(new Date(year, month - 1, 1))} style={{ background: "none", border: "none", color: "#666", cursor: "pointer", fontSize: 18, padding: "0 8px" }}>‹</button>
-        <div style={{ fontWeight: 700, fontSize: 13, color: "#ccc", textTransform: "capitalize" }}>{monthName}</div>
-        <button type="button" onClick={() => setViewDate(new Date(year, month + 1, 1))} style={{ background: "none", border: "none", color: "#666", cursor: "pointer", fontSize: 18, padding: "0 8px" }}>›</button>
+        <button type="button" onClick={() => setViewDate(new Date(year, month - 1, 1))} style={{ background: "none", border: "none", color: "#002B5C", cursor: "pointer", fontSize: 18, padding: "0 8px" }}>‹</button>
+        <div style={{ fontWeight: 700, fontSize: 13, color: "#002B5C", textTransform: "capitalize" }}>{monthName}</div>
+        <button type="button" onClick={() => setViewDate(new Date(year, month + 1, 1))} style={{ background: "none", border: "none", color: "#002B5C", cursor: "pointer", fontSize: 18, padding: "0 8px" }}>›</button>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2, marginBottom: 4 }}>
         {["L","Ma","Mi","J","V","S","D"].map(d => (
-          <div key={d} style={{ textAlign: "center", fontSize: 11, color: "#444", fontWeight: 700, padding: "4px 0" }}>{d}</div>
+          <div key={d} style={{ textAlign: "center", fontSize: 11, color: "#64748B", fontWeight: 700, padding: "4px 0" }}>{d}</div>
         ))}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 2 }}>
@@ -320,9 +320,9 @@ function MiniCalendar({ selected, onChange }) {
           return (
             <button type="button" key={key} onClick={() => toggle(d)}
               style={{
-                padding: "7px 0", borderRadius: 6, border: `1px solid ${isSel ? "#0056A6" : isToday ? "#333" : "transparent"}`,
-                background: isSel ? "#0f1a2d" : "transparent",
-                color: isSel ? "#93c5fd" : isToday ? "#fff" : "#666",
+                padding: "7px 0", borderRadius: 6, border: `1px solid ${isSel ? "#002B5C" : isToday ? "#CE1126" : "transparent"}`,
+                background: isSel ? "#002B5C" : "transparent",
+                color: isSel ? "#FFFFFF" : isToday ? "#CE1126" : "#334155",
                 fontSize: 12, fontWeight: isSel ? 700 : 400, cursor: "pointer",
               }}>
               {d}
@@ -354,15 +354,15 @@ function LoginScreen({ onLogin }) {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0a0a0a", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'DM Sans', 'Segoe UI', sans-serif" }}>
+    <div style={{ minHeight: "100vh", background: "linear-gradient(135deg, #002B5C 0%, #001B3A 60%, #CE1126 100%)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'DM Sans', 'Segoe UI', sans-serif" }}>
       <div style={{ width: 360, animation: shake ? "shake 0.4s ease" : "none" }}>
         <div style={{ textAlign: "center", marginBottom: 32 }}>
-          <div style={{ width: 56, height: 56, borderRadius: 14, background: "#BD0000", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, margin: "0 auto 16px" }}>⚽</div>
-          <div style={{ fontWeight: 800, fontSize: 20, color: "#fff", letterSpacing: "-0.3px" }}>Branded Content · Chivas</div>
-          <div style={{ fontSize: 13, color: "#666", marginTop: 4 }}>Gestión de Ventanas & Compromisos Comerciales</div>
+          <div style={{ width: 56, height: 56, borderRadius: 14, background: "#FFFFFF", boxShadow: "0 8px 24px rgba(0,0,0,0.2)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, margin: "0 auto 16px" }}>⚽</div>
+          <div style={{ fontWeight: 800, fontSize: 20, color: "#fff", letterSpacing: "-0.3px", color: "#FFFFFF" }}>Branded Content · Chivas</div>
+          <div style={{ fontSize: 13, color: "#E2E8F0", marginTop: 4 }}>Gestión de Ventanas & Compromisos Comerciales</div>
         </div>
-        <div style={{ background: "#111", border: `1px solid ${error ? "#7f1d1d" : "#1e1e1e"}`, borderRadius: 14, padding: 24 }}>
-          <div style={{ fontSize: 12, color: "#666", marginBottom: 8, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.5 }}>Clave de acceso</div>
+        <div style={{ background: "#FFFFFF", border: `2px solid ${error ? "#CE1126" : "#E2E8F0"}`, boxShadow: "0 12px 32px rgba(0,27,58,0.25)", borderRadius: 16, padding: 28 }}>
+          <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.5 }}>Clave de acceso</div>
           <input
             type="password"
             value={input}
@@ -370,13 +370,13 @@ function LoginScreen({ onLogin }) {
             onKeyDown={e => e.key === "Enter" && attempt()}
             placeholder="••••••••••••"
             autoFocus
-            style={{ width: "100%", background: "#0a0a0a", border: `1px solid ${error ? "#BD0000" : "#2a2a2a"}`, color: "#fff", borderRadius: 8, padding: "12px 14px", fontSize: 15, boxSizing: "border-box", marginBottom: 12, outline: "none" }}
+            style={{ width: "100%", background: "#F8FAFC", border: `1px solid ${error ? "#CE1126" : "#CBD5E1"}`, color: "#0F172A", borderRadius: 8, padding: "12px 14px", fontSize: 15, boxSizing: "border-box", marginBottom: 12, outline: "none" }}
           />
-          {error && <div style={{ color: "#fca5a5", fontSize: 12, marginBottom: 12, textAlign: "center" }}>Clave incorrecta</div>}
-          <button onClick={attempt} style={{ width: "100%", background: "#BD0000", border: "none", color: "#fff", borderRadius: 8, padding: "13px 0", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
+          {error && <div style={{ color: "#CE1126", fontWeight: 600, fontSize: 12, marginBottom: 12, textAlign: "center" }}>Clave incorrecta</div>}
+          <button onClick={attempt} style={{ width: "100%", background: "#CE1126", border: "none", color: "#FFFFFF", borderRadius: 8, padding: "13px 0", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>
             Entrar al sistema
           </button>
-          <div style={{ fontSize: 11, color: "#555", marginTop: 14, textAlign: "center", lineHeight: 1.5 }}>
+          <div style={{ fontSize: 11, color: "#64748B", marginTop: 14, textAlign: "center", lineHeight: 1.5 }}>
             Acceso para equipo de Comunicación / CMs y áreas solicitantes (MKT · Patrocinios · Experiencias)
           </div>
         </div>
@@ -802,12 +802,12 @@ export default function App() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#0a0a0a", fontFamily: "'DM Sans', 'Segoe UI', sans-serif", color: "#f0f0f0" }}>
+    <div style={{ minHeight: "100vh", background: "#F4F7FB", fontFamily: "'DM Sans', 'Segoe UI', sans-serif", color: "#0F172A" }}>
       {/* TOAST */}
       {toast && (
         <div style={{
           position: "fixed", top: 16, right: 16, zIndex: 9999,
-          background: toast.type === "error" ? "#7f1d1d" : "#14532d",
+          background: toast.type === "error" ? "#CE1126" : "#002B5C",
           color: "#fff", padding: "10px 18px", borderRadius: 10,
           fontSize: 14, fontWeight: 600, boxShadow: "0 4px 20px rgba(0,0,0,0.5)",
         }}>{toast.msg}</div>
@@ -815,14 +815,14 @@ export default function App() {
 
       {/* CONFIRM DELETE */}
       {confirmDelete && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9998 }}>
-          <div style={{ background: "#1a1a1a", borderRadius: 16, padding: 32, maxWidth: 360, textAlign: "center", border: "1px solid #333" }}>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0, 27, 58, 0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9998 }}>
+          <div style={{ background: "#FFFFFF", borderRadius: 16, padding: 32, maxWidth: 360, textAlign: "center", border: "1px solid #CBD5E1", boxShadow: "0 20px 40px rgba(0,43,92,0.2)" }}>
             <div style={{ fontSize: 32, marginBottom: 12 }}>🗑️</div>
             <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>¿Eliminar registro?</div>
-            <div style={{ color: "#999", fontSize: 14, marginBottom: 24 }}>Se borrará de la base de datos compartida.</div>
+            <div style={{ color: "#475569", fontSize: 14, marginBottom: 24 }}>Se borrará de la base de datos compartida.</div>
             <div style={{ display: "flex", gap: 12, justifyContent: "center" }}>
-              <button onClick={() => setConfirmDelete(null)} style={{ padding: "10px 24px", borderRadius: 8, border: "1px solid #444", background: "transparent", color: "#ccc", cursor: "pointer", fontWeight: 600 }}>Cancelar</button>
-              <button onClick={() => handleDelete(confirmDelete)} style={{ padding: "10px 24px", borderRadius: 8, border: "none", background: "#BD0000", color: "#fff", cursor: "pointer", fontWeight: 700 }}>Eliminar</button>
+              <button onClick={() => setConfirmDelete(null)} style={{ padding: "10px 24px", borderRadius: 8, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", cursor: "pointer", fontWeight: 600 }}>Cancelar</button>
+              <button onClick={() => handleDelete(confirmDelete)} style={{ padding: "10px 24px", borderRadius: 8, border: "none", background: "#CE1126", color: "#fff", cursor: "pointer", fontWeight: 700 }}>Eliminar</button>
             </div>
           </div>
         </div>
@@ -830,10 +830,10 @@ export default function App() {
 
       {/* TELEGRAM MODAL */}
       {showTelegramModal && isAdmin && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9998 }}>
-          <div style={{ background: "#1a1a1a", borderRadius: 16, padding: 32, maxWidth: 420, width: "90%", border: "1px solid #333" }}>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0, 27, 58, 0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9998 }}>
+          <div style={{ background: "#FFFFFF", borderRadius: 16, padding: 32, maxWidth: 440, width: "90%", border: "1px solid #CBD5E1", boxShadow: "0 20px 40px rgba(0,43,92,0.2)" }}>
             <div style={{ fontWeight: 700, fontSize: 20, marginBottom: 6 }}>⚙️ Configurar Bot de Telegram</div>
-            <div style={{ color: "#888", fontSize: 13, marginBottom: 20, lineHeight: 1.5 }}>
+            <div style={{ color: "#475569", fontSize: 13, marginBottom: 20, lineHeight: 1.5 }}>
               Se guarda en la nube para que funcione desde cualquier computadora.
             </div>
             {[
@@ -843,62 +843,62 @@ export default function App() {
               ["Chat IDs de Admins (DM de Rodrigo y Rick separados por coma)", "adminChatId", "Ej. 987654321, 123456789 — opcional, vacío avisa en el grupo"],
             ].map(([label, key, ph]) => (
               <div key={key} style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 13, color: "#aaa", marginBottom: 6 }}>{label}</div>
+                <div style={{ fontSize: 13, color: "#002B5C", fontWeight: 600, marginBottom: 6 }}>{label}</div>
                 <input value={telegramInfo[key] || ""} onChange={e => setTelegramInfo(p => ({ ...p, [key]: e.target.value }))}
-                  placeholder={ph} style={{ width: "100%", background: "#111", border: "1px solid #333", borderRadius: 8, padding: "10px 12px", color: "#fff", fontSize: 14, boxSizing: "border-box" }} />
+                  placeholder={ph} style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "10px 12px", color: "#0F172A", fontSize: 14, boxSizing: "border-box" }} />
               </div>
             ))}
             <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
-              <button onClick={() => setShowTelegramModal(false)} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px solid #444", background: "transparent", color: "#ccc", cursor: "pointer", fontWeight: 600 }}>Cancelar</button>
-              <button onClick={saveTelegramConfig} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "#BD0000", color: "#fff", cursor: "pointer", fontWeight: 700 }}>Guardar en nube</button>
+              <button onClick={() => setShowTelegramModal(false)} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", cursor: "pointer", fontWeight: 600 }}>Cancelar</button>
+              <button onClick={saveTelegramConfig} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "#CE1126", color: "#fff", cursor: "pointer", fontWeight: 700 }}>Guardar en nube</button>
             </div>
           </div>
         </div>
       )}
 
       {/* HEADER */}
-      <div style={{ background: "#111", borderBottom: "1px solid #222", padding: "0 24px" }}>
+      <div style={{ background: "#002B5C", borderBottom: "3px solid #CE1126", padding: "0 24px" }}>
         <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 64, flexWrap: "wrap", gap: 10, padding: "8px 0" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ width: 36, height: 36, borderRadius: 8, background: "#BD0000", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>⚽</div>
+            <div style={{ width: 38, height: 38, borderRadius: 10, background: "#CE1126", border: "2px solid #FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>⚽</div>
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-0.3px" }}>Branded Content · Chivas</span>
-                <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, background: isAdmin ? "#1e3a8a" : "#374151", color: "#fff", textTransform: "uppercase" }}>
+                <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-0.3px", color: "#FFFFFF" }}>Branded Content · Chivas</span>
+                <span style={{ fontSize: 10, fontWeight: 700, padding: "2px 8px", borderRadius: 20, background: isAdmin ? "#CE1126" : "#FFFFFF", color: isAdmin ? "#FFFFFF" : "#002B5C", textTransform: "uppercase" }}>
                   {isAdmin ? "Admin / CM" : "Solicitante MKT"}
                 </span>
               </div>
-              <div style={{ fontSize: 11, color: "#666" }}>{getWeekLabel()} · Sincronizado en vivo</div>
+              <div style={{ fontSize: 11, color: "#CBD5E1" }}>{getWeekLabel()} · Sincronizado en vivo</div>
             </div>
           </div>
 
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             {porRevisar.length > 0 && (
               <button onClick={() => { setView("tabla"); setFiltros(p => ({ ...p, estatus: "📥 Por revisar en junta" })); }}
-                style={{ background: "#1e3a8a", border: "1px solid #2563eb", color: "#93c5fd", fontSize: 12, fontWeight: 700, padding: "5px 11px", borderRadius: 20, cursor: "pointer" }}>
+                style={{ background: "#FFFFFF", border: "1px solid #FFFFFF", color: "#002B5C", fontSize: 12, fontWeight: 700, padding: "5px 11px", borderRadius: 20, cursor: "pointer" }}>
                 📥 {porRevisar.length} para junta
               </button>
             )}
             {pendientes.length > 0 && (
-              <div style={{ background: "#7f1d1d", color: "#fca5a5", fontSize: 12, fontWeight: 700, padding: "5px 11px", borderRadius: 20 }}>
+              <div style={{ background: "#CE1126", color: "#FFFFFF", fontSize: 12, fontWeight: 700, padding: "5px 11px", borderRadius: 20 }}>
                 ⏳ {pendientes.length} pendiente{pendientes.length > 1 ? "s" : ""}
               </div>
             )}
             {isAdmin && (
               <>
-                <button onClick={() => setShowTelegramModal(true)} style={{ background: "#1a1a1a", border: "1px solid #333", color: "#aaa", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>
+                <button onClick={() => setShowTelegramModal(true)} style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.28)", color: "#FFFFFF", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>
                   📨 Bot TG
                 </button>
-                <button onClick={sendWeeklyReminder} style={{ background: "#1a1a1a", border: "1px solid #333", color: "#aaa", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>
+                <button onClick={sendWeeklyReminder} style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.28)", color: "#FFFFFF", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>
                   📢 Resumen TG
                 </button>
               </>
             )}
-            <button onClick={exportCSV} style={{ background: copied ? "#14532d" : "#1a1a1a", border: `1px solid ${copied ? "#166534" : "#333"}`, color: copied ? "#86efac" : "#aaa", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>
+            <button onClick={exportCSV} style={{ background: copied ? "#16A34A" : "rgba(255,255,255,0.12)", border: `1px solid ${copied ? "#16A34A" : "rgba(255,255,255,0.28)"}`, color: "#FFFFFF", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>
               {copied ? "✓ Copiado" : "📋 CSV"}
             </button>
             <button onClick={() => { sessionStorage.removeItem("cc-role"); setRole(null); }}
-              style={{ background: "transparent", border: "1px solid #2a2a2a", color: "#666", borderRadius: 8, padding: "6px 10px", cursor: "pointer", fontSize: 12 }}>
+              style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.25)", color: "#CBD5E1", borderRadius: 8, padding: "6px 10px", cursor: "pointer", fontSize: 12 }}>
               Salir
             </button>
           </div>
@@ -906,17 +906,17 @@ export default function App() {
       </div>
 
       {/* BARRA RÁPIDA DE SEMÁFORO DE LA SEMANA */}
-      <div style={{ background: "#0f0f0f", borderBottom: "1px solid #1e1e1e", padding: "10px 24px" }}>
+      <div style={{ background: "#FFFFFF", borderBottom: "1px solid #E2E8F0", padding: "10px 24px" }}>
         <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: "#777", textTransform: "uppercase", letterSpacing: 0.5, marginRight: 4 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", textTransform: "uppercase", letterSpacing: 0.5, marginRight: 4 }}>
             🚦 Semáforo activo:
           </span>
           {CUENTAS.map(cu => {
             const st = semaforo[cu] || "verde";
             const meta = SEMAFORO_META[st];
             return (
-              <div key={cu} style={{ display: "flex", alignItems: "center", gap: 6, background: "#151515", border: `1px solid ${meta.border}`, borderRadius: 8, padding: "4px 10px" }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: "#ddd" }}>{cu}</span>
+              <div key={cu} style={{ display: "flex", alignItems: "center", gap: 6, background: "#F8FAFC", border: `1px solid ${meta.border}`, borderRadius: 8, padding: "4px 10px" }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: "#0F172A" }}>{cu}</span>
                 {isAdmin ? (
                   <select
                     value={st}
@@ -939,7 +939,7 @@ export default function App() {
       </div>
 
       {/* NAV */}
-      <div style={{ background: "#0d0d0d", borderBottom: "1px solid #1a1a1a", padding: "0 24px" }}>
+      <div style={{ background: "#FFFFFF", borderBottom: "1px solid #E2E8F0", padding: "0 24px", boxShadow: "0 2px 6px rgba(0,43,92,0.04)" }}>
         <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", gap: 4, overflowX: "auto" }}>
           {[
             ["tabla", "📋 Parrilla & Junta"],
@@ -948,7 +948,7 @@ export default function App() {
             ["resumen", "📊 Auditoría & Métricas"]
           ].map(([v, label]) => (
             <button key={v} onClick={() => { setView(v); if (v !== "form") { setForm(emptyForm); setEditId(null); } }}
-              style={{ padding: "14px 18px", background: "transparent", border: "none", color: view === v ? "#fff" : "#666", fontWeight: view === v ? 700 : 500, fontSize: 14, cursor: "pointer", borderBottom: view === v ? "2px solid #BD0000" : "2px solid transparent", whiteSpace: "nowrap" }}>
+              style={{ padding: "14px 18px", background: "transparent", border: "none", color: view === v ? "#CE1126" : "#475569", fontWeight: view === v ? 800 : 600, fontSize: 14, cursor: "pointer", borderBottom: view === v ? "3px solid #CE1126" : "3px solid transparent", whiteSpace: "nowrap" }}>
               {label}
             </button>
           ))}
@@ -972,18 +972,18 @@ export default function App() {
                     ["estatus", "Estatus", ESTATUS]
                   ].map(([k, label, opts]) => (
                     <select key={k} value={filtros[k]} onChange={e => setFiltros(p => ({ ...p, [k]: e.target.value }))}
-                      style={{ background: "#111", border: "1px solid #2a2a2a", color: filtros[k] ? "#fff" : "#666", borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>
+                      style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", color: filtros[k] ? "#002B5C" : "#475569", fontWeight: filtros[k] ? 700 : 500, borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>
                       <option value="">{label}: Todos</option>
                       {opts.map(o => <option key={o} value={o}>{o}</option>)}
                     </select>
                   ))}
                   {(filtros.cuenta || filtros.canal || filtros.area || filtros.cm || filtros.estatus) && (
                     <button onClick={() => setFiltros({ cuenta: "", canal: "", cm: "", area: "", estatus: "" })}
-                      style={{ background: "transparent", border: "1px solid #333", color: "#888", borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>
+                      style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#475569", borderRadius: 8, padding: "8px 12px", fontSize: 13, cursor: "pointer" }}>
                       ✕ Limpiar
                     </button>
                   )}
-                  <button onClick={() => setView("form")} style={{ marginLeft: "auto", background: "#BD0000", border: "none", color: "#fff", borderRadius: 8, padding: "8px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                  <button onClick={() => setView("form")} style={{ marginLeft: "auto", background: "#CE1126", border: "none", color: "#fff", borderRadius: 8, padding: "8px 18px", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
                     {isAdmin ? "+ Agregar compromiso" : "+ Nueva solicitud"}
                   </button>
                 </div>
@@ -1005,29 +1005,29 @@ export default function App() {
                       if (diaCompromisos.length === 0) return null;
                       return (
                         <div key={dia}>
-                          <div style={{ fontSize: 12, fontWeight: 700, color: "#777", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, paddingLeft: 4 }}>{dia}</div>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, paddingLeft: 4 }}>{dia}</div>
                           {diaCompromisos.map(c => {
                             const firstCuenta = c.cuentas?.[0] || "";
                             const col = COLORES_CUENTA[firstCuenta] || { bg: "#111", accent: "#666", light: "#1a1a1a" };
                             const isJunta = c.estatus === "📥 Por revisar en junta";
                             return (
-                              <div key={c.id} style={{ background: isJunta ? "#0f172a" : col.light, border: `1px solid ${isJunta ? "#2563eb66" : col.accent + "33"}`, borderRadius: 12, padding: "14px 16px", marginBottom: 8, display: "flex", alignItems: "center", gap: 16 }}>
-                                <div style={{ width: 4, height: 56, borderRadius: 4, background: isJunta ? "#3b82f6" : col.accent, flexShrink: 0 }} />
+                              <div key={c.id} style={{ background: isJunta ? "#EFF6FF" : "#FFFFFF", border: `1px solid ${isJunta ? "#93C5FD" : "#E2E8F0"}`, boxShadow: "0 2px 8px rgba(0,43,92,0.05)", borderRadius: 12, padding: "14px 16px", marginBottom: 8, display: "flex", alignItems: "center", gap: 16 }}>
+                                <div style={{ width: 4, height: 56, borderRadius: 4, background: isJunta ? "#002B5C" : col.accent, flexShrink: 0 }} />
                                 <div style={{ flex: 1, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "8px 16px", alignItems: "center" }}>
                                   <div style={{ gridColumn: "1/-1", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                                    <span style={{ fontWeight: 800, fontSize: 15, color: "#fff" }}>{c.titulo}</span>
-                                    <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: "#1f2937", color: "#d1d5db" }}>
+                                    <span style={{ fontWeight: 800, fontSize: 15, color: "#0F172A" }}>{c.titulo}</span>
+                                    <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: "#E0E7FF", color: "#002B5C" }}>
                                       {c.areaSolicitante || "Marketing"}
                                     </span>
                                     {c.esExtemporaneo && (
-                                      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: "#7f1d1d", color: "#fca5a5" }}>
+                                      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: "#CE1126", color: "#FFFFFF" }}>
                                         🚨 Extemporáneo
                                       </span>
                                     )}
                                   </div>
 
                                   <div>
-                                    <div style={{ fontSize: 10, color: "#666", marginBottom: 2 }}>CUENTA(S)</div>
+                                    <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", marginBottom: 2 }}>CUENTA(S)</div>
                                     <div style={{ fontWeight: 700, fontSize: 13 }}>
                                       {(c.cuentas || []).map((cu, i) => (
                                         <span key={cu} style={{ color: COLORES_CUENTA[cu]?.accent || col.accent }}>
@@ -1038,46 +1038,46 @@ export default function App() {
                                   </div>
 
                                   <div>
-                                    <div style={{ fontSize: 10, color: "#666", marginBottom: 2 }}>CANAL(ES)</div>
-                                    <div style={{ fontSize: 12, fontWeight: 600, color: "#e5e7eb" }}>
-                                      {(c.canales || []).length > 0 ? c.canales.join(" · ") : <span style={{ color: "#555" }}>Sin especificar</span>}
+                                    <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", marginBottom: 2 }}>CANAL(ES)</div>
+                                    <div style={{ fontSize: 12, fontWeight: 600, color: "#1E293B" }}>
+                                      {(c.canales || []).length > 0 ? c.canales.join(" · ") : <span style={{ color: "#94A3B8" }}>Sin especificar</span>}
                                     </div>
                                   </div>
 
                                   <div>
-                                    <div style={{ fontSize: 10, color: "#666", marginBottom: 2 }}>FORMATO / HORA</div>
+                                    <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", marginBottom: 2 }}>FORMATO / HORA</div>
                                     <div style={{ fontWeight: 600, fontSize: 13 }}>{c.hora ? `${c.hora} · ` : ""}{c.tipo}</div>
-                                    {recurrenciaLabel(c) && <div style={{ marginTop: 2, fontSize: 11, color: "#93c5fd" }}>{recurrenciaLabel(c)}</div>}
+                                    {recurrenciaLabel(c) && <div style={{ marginTop: 2, fontSize: 11, color: "#002B5C", fontWeight: 600 }}>{recurrenciaLabel(c)}</div>}
                                   </div>
 
                                   <div>
-                                    <div style={{ fontSize: 10, color: "#666", marginBottom: 2 }}>MARCA / CM(S)</div>
-                                    <div style={{ fontSize: 12, color: "#aaa" }}>{c.patrocinador || "Interno"}</div>
-                                    <div style={{ fontSize: 12, fontWeight: 700, color: "#fff" }}>
-                                      {(c.cms || []).length > 0 ? c.cms.join(" · ") : <span style={{ color: "#f59e0b" }}>Sin CM asignado</span>}
+                                    <div style={{ fontSize: 10, fontWeight: 700, color: "#64748B", marginBottom: 2 }}>MARCA / CM(S)</div>
+                                    <div style={{ fontSize: 12, color: "#475569" }}>{c.patrocinador || "Interno"}</div>
+                                    <div style={{ fontSize: 12, fontWeight: 700, color: "#002B5C" }}>
+                                      {(c.cms || []).length > 0 ? c.cms.join(" · ") : <span style={{ color: "#D97706" }}>Sin CM asignado</span>}
                                     </div>
                                   </div>
 
                                   {c.notas && (
-                                    <div style={{ gridColumn: "1/-1", fontSize: 12, color: "#9ca3af" }}>
+                                    <div style={{ gridColumn: "1/-1", fontSize: 12, color: "#475569" }}>
                                       📝 {c.notas}
                                     </div>
                                   )}
 
                                   {c.link && (
                                     <div style={{ gridColumn: "1/-1" }}>
-                                      <a href={c.link} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#60a5fa", textDecoration: "none" }}>🔗 Ver materiales / brief</a>
+                                      <a href={c.link} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: "#002B5C", fontWeight: 700, textDecoration: "underline" }}>🔗 Ver materiales / brief</a>
                                     </div>
                                   )}
 
                                   {c.requiereProduccion && (
-                                    <div style={{ gridColumn: "1/-1", background: "#1a1200", border: "1px solid #B4530944", borderRadius: 8, padding: "8px 12px", display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-                                      <span style={{ fontSize: 11, fontWeight: 700, color: "#f59e0b" }}>🎬 PRODUCCIÓN: {c.prodTipo || "Video"} · {c.prodFormato || "Vertical (9:16)"}{c.prodDuracion ? ` (${c.prodDuracion})` : ""}</span>
-                                      {c.prodTalentoLocacion && <span style={{ fontSize: 11, color: "#ddd" }}>🏟️ {c.prodTalentoLocacion}</span>}
-                                      {c.cmProduccion && <span style={{ fontSize: 11, color: "#ccc" }}>👷 {c.cmProduccion}</span>}
-                                      {c.fechaEntregaProduccion && <span style={{ fontSize: 11, color: "#ccc" }}>📦 Entrega: {c.fechaEntregaProduccion}</span>}
-                                      {c.clienteAutoriza && <span style={{ fontSize: 11, color: "#ccc" }}>✍️ Autoriza: {c.clienteAutoriza}</span>}
-                                      {c.estatusProduccion && <span style={{ fontSize: 11, fontWeight: 700, color: "#fcd34d" }}>{c.estatusProduccion}</span>}
+                                    <div style={{ gridColumn: "1/-1", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 8, padding: "8px 12px", display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+                                      <span style={{ fontSize: 11, fontWeight: 700, color: "#B45309" }}>🎬 PRODUCCIÓN: {c.prodTipo || "Video"} · {c.prodFormato || "Vertical (9:16)"}{c.prodDuracion ? ` (${c.prodDuracion})` : ""}</span>
+                                      {c.prodTalentoLocacion && <span style={{ fontSize: 11, color: "#334155" }}>🏟️ {c.prodTalentoLocacion}</span>}
+                                      {c.cmProduccion && <span style={{ fontSize: 11, color: "#334155" }}>👷 {c.cmProduccion}</span>}
+                                      {c.fechaEntregaProduccion && <span style={{ fontSize: 11, color: "#334155" }}>📦 Entrega: {c.fechaEntregaProduccion}</span>}
+                                      {c.clienteAutoriza && <span style={{ fontSize: 11, color: "#334155" }}>✍️ Autoriza: {c.clienteAutoriza}</span>}
+                                      {c.estatusProduccion && <span style={{ fontSize: 11, fontWeight: 700, color: "#B45309" }}>{c.estatusProduccion}</span>}
                                     </div>
                                   )}
                                 </div>
@@ -1085,21 +1085,21 @@ export default function App() {
                                 <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
                                   {isAdmin ? (
                                     <select value={c.estatus} onChange={e => updateEstatus(c.id, e.target.value)}
-                                      style={{ background: "#0a0a0a", border: "1px solid #333", color: c.estatus === "✅ Publicado" ? "#86efac" : c.estatus === "📥 Por revisar en junta" ? "#93c5fd" : "#fcd34d", borderRadius: 6, padding: "5px 8px", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
+                                      style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", color: c.estatus === "✅ Publicado" ? "#166534" : c.estatus === "📥 Por revisar en junta" ? "#002B5C" : "#B45309", borderRadius: 6, padding: "5px 8px", fontSize: 12, cursor: "pointer", fontWeight: 600 }}>
                                       {ESTATUS.map(e => <option key={e} value={e}>{e}</option>)}
                                     </select>
                                   ) : (
-                                    <span style={{ background: "#111", border: "1px solid #2a2a2a", color: "#ccc", borderRadius: 6, padding: "4px 8px", fontSize: 11, fontWeight: 600 }}>
+                                    <span style={{ background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#002B5C", borderRadius: 6, padding: "4px 8px", fontSize: 11, fontWeight: 600 }}>
                                       {c.estatus}
                                     </span>
                                   )}
 
                                   <div style={{ display: "flex", gap: 6 }}>
                                     {(isAdmin || c.estatus === "📥 Por revisar en junta") && (
-                                      <button onClick={() => handleEdit(c)} title="Editar" style={{ background: "#1a1a1a", border: "1px solid #333", color: "#aaa", borderRadius: 6, padding: "4px 10px", fontSize: 12, cursor: "pointer" }}>✏️</button>
+                                      <button onClick={() => handleEdit(c)} title="Editar" style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.28)", color: "#FFFFFF", borderRadius: 6, padding: "4px 10px", fontSize: 12, cursor: "pointer" }}>✏️</button>
                                     )}
                                     {isAdmin && (
-                                      <button onClick={() => setConfirmDelete(c.id)} title="Eliminar" style={{ background: "#1a1a1a", border: "1px solid #333", color: "#aaa", borderRadius: 6, padding: "4px 10px", fontSize: 12, cursor: "pointer" }}>🗑️</button>
+                                      <button onClick={() => setConfirmDelete(c.id)} title="Eliminar" style={{ background: "rgba(255,255,255,0.12)", border: "1px solid rgba(255,255,255,0.28)", color: "#FFFFFF", borderRadius: 6, padding: "4px 10px", fontSize: 12, cursor: "pointer" }}>🗑️</button>
                                     )}
                                   </div>
                                 </div>
@@ -1120,7 +1120,7 @@ export default function App() {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, flexWrap: "wrap", gap: 12 }}>
                   <div>
                     <div style={{ fontWeight: 800, fontSize: 20 }}>Tablero de Ventanas Disponibles (Junta de Lunes)</div>
-                    <div style={{ fontSize: 13, color: "#777", marginTop: 2 }}>
+                    <div style={{ fontSize: 13, color: "#475569", marginTop: 2 }}>
                       Visualiza en vivo cuántos espacios quedan libres por cuenta y canal según el semáforo activo.
                     </div>
                   </div>
@@ -1141,8 +1141,8 @@ export default function App() {
                     const canalesCuenta = CANALES_POR_CUENTA[cu] || [];
                     const col = COLORES_CUENTA[cu] || { accent: "#BD0000" };
                     return (
-                      <div key={cu} style={{ background: "#111", border: "1px solid #222", borderRadius: 14, padding: 18 }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, paddingBottom: 10, borderBottom: "1px solid #1e1e1e" }}>
+                      <div key={cu} style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,43,92,0.05)" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, paddingBottom: 10, borderBottom: "1px solid #E2E8F0" }}>
                           <div style={{ fontWeight: 800, fontSize: 15, color: col.accent }}>{cu}</div>
                           <span style={{ background: meta.bg, border: `1px solid ${meta.border}`, color: meta.text, fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 20 }}>
                             {meta.label}
@@ -1155,12 +1155,12 @@ export default function App() {
                             const bloqueado = max === 0;
                             const lleno = !bloqueado && usados >= max;
                             return (
-                              <div key={ca} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#0a0a0a", padding: "8px 12px", borderRadius: 8, border: `1px solid ${bloqueado ? "#450a0a" : lleno ? "#713f12" : "#1a1a1a"}` }}>
-                                <span style={{ fontSize: 13, color: bloqueado ? "#777" : "#ddd", textDecoration: bloqueado ? "line-through" : "none" }}>{ca}</span>
+                              <div key={ca} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#F8FAFC", padding: "8px 12px", borderRadius: 8, border: `1px solid ${bloqueado ? "#FECACA" : lleno ? "#FDE68A" : "#E2E8F0"}` }}>
+                                <span style={{ fontSize: 13, color: bloqueado ? "#94A3B8" : "#0F172A", textDecoration: bloqueado ? "line-through" : "none" }}>{ca}</span>
                                 {bloqueado ? (
-                                  <span style={{ fontSize: 11, fontWeight: 700, color: "#f87171" }}>⛔ Bloqueado (0)</span>
+                                  <span style={{ fontSize: 11, fontWeight: 700, color: "#CE1126" }}>⛔ Bloqueado (0)</span>
                                 ) : (
-                                  <span style={{ fontSize: 12, fontWeight: 700, color: lleno ? "#fbbf24" : "#4ade80" }}>
+                                  <span style={{ fontSize: 12, fontWeight: 700, color: lleno ? "#D97706" : "#16A34A" }}>
                                     {usados} / {max} {lleno ? "(Lleno)" : "libres"}
                                   </span>
                                 )}
@@ -1181,7 +1181,7 @@ export default function App() {
                 <div style={{ fontWeight: 800, fontSize: 22, marginBottom: 4 }}>
                   {editId ? "Editar registro" : (isAdmin ? "Nuevo compromiso comercial" : "Nueva solicitud para Junta de Lunes")}
                 </div>
-                <div style={{ color: "#666", fontSize: 13, marginBottom: 24 }}>
+                <div style={{ color: "#475569", fontSize: 13, marginBottom: 24 }}>
                   {isAdmin
                     ? "Al guardar en estatus Pendiente/Proceso se notificará automáticamente al CM en Telegram."
                     : "Tu solicitud entrará a la Bandeja de Junta para revisión de disponibilidad con el semáforo."}
@@ -1189,10 +1189,10 @@ export default function App() {
 
                 {/* ALERTAS DE SEMÁFORO EN VIVO */}
                 {alertasSemaforoForm.length > 0 && (
-                  <div style={{ background: "#1c1008", border: "1px solid #b45309", borderRadius: 12, padding: 14, marginBottom: 20, display: "flex", flexDirection: "column", gap: 6 }}>
-                    <div style={{ fontSize: 12, fontWeight: 800, color: "#fbbf24" }}>🚦 VALIDACIÓN DE SEMÁFORO Y CUPOS ({form.dia.toUpperCase()})</div>
+                  <div style={{ background: "#FFFBEB", border: "1px solid #F59E0B", borderRadius: 12, padding: 14, marginBottom: 20, display: "flex", flexDirection: "column", gap: 6 }}>
+                    <div style={{ fontSize: 12, fontWeight: 800, color: "#B45309" }}>🚦 VALIDACIÓN DE SEMÁFORO Y CUPOS ({form.dia.toUpperCase()})</div>
                     {alertasSemaforoForm.map((a, idx) => (
-                      <div key={idx} style={{ fontSize: 13, color: "#fde68a" }}>{a.msg}</div>
+                      <div key={idx} style={{ fontSize: 13, color: "#92400E" }}>{a.msg}</div>
                     ))}
                   </div>
                 )}
@@ -1200,54 +1200,54 @@ export default function App() {
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
                   {/* TÍTULO */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Título de la necesidad / campaña *</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Título de la necesidad / campaña *</div>
                     <input value={form.titulo} onChange={e => f("titulo", e.target.value)} placeholder="Ej. Venta boletos vs América, Activación Caliente, Copa Chivas..."
-                      style={{ width: "100%", background: "#111", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
+                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
                   </div>
 
                   {/* ÁREA SOLICITANTE */}
                   <div>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Área Solicitante *</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Área Solicitante *</div>
                     <select value={form.areaSolicitante} onChange={e => f("areaSolicitante", e.target.value)}
-                      style={{ width: "100%", background: "#111", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "11px 12px", fontSize: 14 }}>
+                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }}>
                       {AREAS_SOLICITANTES.map(a => <option key={a} value={a}>{a}</option>)}
                     </select>
                   </div>
 
                   {/* MARCA / PATROCINADOR */}
                   <div>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Marca / Producto Interno</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Marca / Producto Interno</div>
                     <input value={form.patrocinador} onChange={e => f("patrocinador", e.target.value)} placeholder="Ej. Taquilla, Chivabono, Caliente, Puma..."
-                      style={{ width: "100%", background: "#111", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
+                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
                   </div>
 
                   {/* FORMATO Y HORA */}
                   <div>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Formato / Tipo de contenido *</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Formato / Tipo de contenido *</div>
                     <select value={form.tipo} onChange={e => f("tipo", e.target.value)}
-                      style={{ width: "100%", background: "#111", border: "1px solid #2a2a2a", color: form.tipo ? "#fff" : "#666", borderRadius: 8, padding: "11px 12px", fontSize: 14 }}>
+                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: form.tipo ? "#0F172A" : "#64748B", borderRadius: 8, padding: "11px 12px", fontSize: 14 }}>
                       <option value="">Selecciona formato...</option>
                       {TIPOS.map(o => <option key={o} value={o}>{o}</option>)}
                     </select>
                   </div>
 
                   <div>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Hora ideal (opcional)</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Hora ideal (opcional)</div>
                     <input type="time" value={form.hora} onChange={e => f("hora", e.target.value)}
-                      style={{ width: "100%", background: "#111", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
+                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
                   </div>
 
                   {/* EXTEMPORÁNEO */}
-                  <div style={{ gridColumn: "1/-1", display: "flex", alignItems: "center", gap: 10, background: "#141414", padding: "10px 14px", borderRadius: 8, border: "1px solid #222" }}>
+                  <div style={{ gridColumn: "1/-1", display: "flex", alignItems: "center", gap: 10, background: "#FFF5F5", padding: "10px 14px", borderRadius: 8, border: "1px solid #FECACA" }}>
                     <input type="checkbox" id="extemp" checked={form.esExtemporaneo} onChange={e => f("esExtemporaneo", e.target.checked)} style={{ width: 16, height: 16, accentColor: "#BD0000" }} />
-                    <label htmlFor="extemp" style={{ fontSize: 13, color: "#ddd", cursor: "pointer" }}>
+                    <label htmlFor="extemp" style={{ fontSize: 13, color: "#0F172A", cursor: "pointer" }}>
                       🚨 <b>Solicitud extemporánea / urgente</b> (ingresada fuera del corte de la junta de lunes)
                     </label>
                   </div>
 
                   {/* CUENTAS MULTI-SELECT */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Propiedad(es) / Cuenta(s) *</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Propiedad(es) / Cuenta(s) *</div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       {CUENTAS.map(cu => {
                         const sel = form.cuentas?.includes(cu);
@@ -1258,7 +1258,7 @@ export default function App() {
                             const curr = form.cuentas || [];
                             f("cuentas", sel ? curr.filter(x => x !== cu) : [...curr, cu]);
                           }}
-                            style={{ padding: "8px 12px", borderRadius: 8, border: `1px solid ${sel ? col.accent : "#252525"}`, background: sel ? col.light : "#111", color: sel ? "#fff" : "#777", fontSize: 13, cursor: "pointer", fontWeight: sel ? 700 : 500 }}>
+                            style={{ padding: "8px 12px", borderRadius: 8, border: `1px solid ${sel ? col.accent : "#CBD5E1"}`, background: sel ? col.light : "#FFFFFF", color: sel ? col.accent : "#475569", fontSize: 13, cursor: "pointer", fontWeight: sel ? 700 : 500 }}>
                             {st === "verde" ? "🟢" : st === "amarillo" ? "🟡" : "🔴"} {cu}
                           </button>
                         );
@@ -1268,7 +1268,7 @@ export default function App() {
 
                   {/* CANALES MULTI-SELECT */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Canal(es) / Red(es) Social(es) * (Multi-input)</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Canal(es) / Red(es) Social(es) * (Multi-input)</div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       {CANALES.map(ca => {
                         const sel = form.canales?.includes(ca);
@@ -1277,7 +1277,7 @@ export default function App() {
                             const curr = form.canales || [];
                             f("canales", sel ? curr.filter(x => x !== ca) : [...curr, ca]);
                           }}
-                            style={{ padding: "8px 12px", borderRadius: 8, border: `1px solid ${sel ? "#2563eb" : "#252525"}`, background: sel ? "#172554" : "#111", color: sel ? "#93c5fd" : "#777", fontSize: 13, cursor: "pointer", fontWeight: sel ? 700 : 500 }}>
+                            style={{ padding: "8px 12px", borderRadius: 8, border: `1px solid ${sel ? "#002B5C" : "#CBD5E1"}`, background: sel ? "#002B5C" : "#FFFFFF", color: sel ? "#FFFFFF" : "#475569", fontSize: 13, cursor: "pointer", fontWeight: sel ? 700 : 500 }}>
                             {sel ? "☑ " : "☐ "}{ca}
                           </button>
                         );
@@ -1288,7 +1288,7 @@ export default function App() {
                   {/* CMs (Solo Admin o visible como informativo) */}
                   {isAdmin && (
                     <div style={{ gridColumn: "1/-1" }}>
-                      <div style={{ fontSize: 12, color: "#777", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>CM(s) Responsable(s) *</div>
+                      <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>CM(s) Responsable(s) *</div>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                         {CMS.map(cm => {
                           const sel = form.cms?.includes(cm);
@@ -1308,7 +1308,7 @@ export default function App() {
 
                   {/* RECURRENCIA Y DÍA */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Frecuencia y Día de Publicación *</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Frecuencia y Día de Publicación *</div>
                     <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
                       {RECURRENCIAS.map(r => (
                         <button type="button" key={r} onClick={() => f("recurrencia", r)}
@@ -1320,7 +1320,7 @@ export default function App() {
 
                     {(form.recurrencia === "Una vez" || form.recurrencia === "Semanal") && (
                       <select value={form.dia} onChange={e => f("dia", e.target.value)}
-                        style={{ width: "100%", background: "#111", border: "1px solid #2a2a2a", color: form.dia ? "#fff" : "#666", borderRadius: 8, padding: "11px 12px", fontSize: 14 }}>
+                        style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: form.dia ? "#0F172A" : "#64748B", borderRadius: 8, padding: "11px 12px", fontSize: 14 }}>
                         <option value="">Selecciona día de la semana...</option>
                         {DIAS.map(o => <option key={o} value={o}>{o}</option>)}
                       </select>
@@ -1335,7 +1335,7 @@ export default function App() {
                               const curr = form.diasPersonalizados || [];
                               f("diasPersonalizados", sel ? curr.filter(x => x !== d) : [...curr, d]);
                             }}
-                              style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${sel ? "#0056A6" : "#222"}`, background: sel ? "#0f1a2d" : "#111", color: sel ? "#93c5fd" : "#666", fontSize: 13, cursor: "pointer", fontWeight: sel ? 700 : 400 }}>
+                              style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${sel ? "#002B5C" : "#CBD5E1"}`, background: sel ? "#002B5C" : "#FFFFFF", color: sel ? "#FFFFFF" : "#475569", fontSize: 13, cursor: "pointer", fontWeight: sel ? 700 : 400 }}>
                               {DIAS_CORTO[d]}
                             </button>
                           );
@@ -1346,7 +1346,7 @@ export default function App() {
 
                   {/* FECHAS ESPECÍFICAS */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>📅 Fechas exactas (opcional — calcula el día automáticamente)</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>📅 Fechas exactas (opcional — calcula el día automáticamente)</div>
                     <MiniCalendar
                       selected={form.fechasEspecificas || []}
                       onChange={fechas => {
@@ -1363,22 +1363,22 @@ export default function App() {
 
                   {/* LINK RECURSOS */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Link de materiales / Drive / ClickUp</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Link de materiales / Drive / ClickUp</div>
                     <input value={form.link} onChange={e => f("link", e.target.value)} placeholder="https://drive.google.com/... o link de ClickUp"
-                      style={{ width: "100%", background: "#111", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
+                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
                   </div>
 
                   {/* BRIEF / NOTAS */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#777", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Brief / Copy / Instrucciones</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Brief / Copy / Instrucciones</div>
                     <textarea value={form.notas} onChange={e => f("notas", e.target.value)} placeholder="Objetivo comercial, copy sugerido, etiquetas, links de compra..." rows={3}
-                      style={{ width: "100%", background: "#111", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "11px 12px", fontSize: 14, resize: "vertical", fontFamily: "inherit" }} />
+                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14, resize: "vertical", fontFamily: "inherit" }} />
                   </div>
 
                   {/* ESTATUS (Solo Admin) */}
                   {isAdmin && (
                     <div style={{ gridColumn: "1/-1" }}>
-                      <div style={{ fontSize: 12, color: "#777", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Estatus</div>
+                      <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Estatus</div>
                       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                         {ESTATUS.map(e => (
                           <button type="button" key={e} onClick={() => f("estatus", e)}
@@ -1392,7 +1392,7 @@ export default function App() {
 
                   {/* PRODUCCIÓN PREVIA */}
                   <div style={{ gridColumn: "1/-1", marginTop: 8 }}>
-                    <div style={{ borderTop: "1px solid #1e1e1e", paddingTop: 18, marginBottom: 12 }}>
+                    <div style={{ borderTop: "1px solid #CBD5E1", paddingTop: 18, marginBottom: 12 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                         <div style={{ fontWeight: 700, fontSize: 15 }}>🎬 ¿Requiere producción de Branded Content?</div>
                         <button type="button" onClick={() => f("requiereProduccion", !form.requiereProduccion)}
@@ -1400,19 +1400,19 @@ export default function App() {
                           {form.requiereProduccion ? "Sí ✓" : "No"}
                         </button>
                       </div>
-                      <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>Actívalo si implica grabar con jugadores, foto de producto o levantar video en estadio/Verde Valle.</div>
+                      <div style={{ fontSize: 12, color: "#475569", marginTop: 4 }}>Actívalo si implica grabar con jugadores, foto de producto o levantar video en estadio/Verde Valle.</div>
                     </div>
 
                     {form.requiereProduccion && (
-                      <div style={{ background: "#111", border: "1px solid #2a1a00", borderRadius: 12, padding: 18, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
-                        <div style={{ gridColumn: "1/-1", fontSize: 11, fontWeight: 800, color: "#f59e0b", letterSpacing: 0.5 }}>
+                      <div style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 12, padding: 18, boxShadow: "0 4px 12px rgba(0,43,92,0.06)", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                        <div style={{ gridColumn: "1/-1", fontSize: 11, fontWeight: 800, color: "#CE1126", letterSpacing: 0.5 }}>
                           🎥 ESPECIFICACIONES DE PRODUCCIÓN
                         </div>
 
                         <div>
                           <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>TIPO DE LEVANTAMIENTO *</div>
                           <select value={form.prodTipo} onChange={e => f("prodTipo", e.target.value)}
-                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
+                            style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
                             {PROD_TIPOS.map(o => <option key={o} value={o}>{o}</option>)}
                           </select>
                         </div>
@@ -1420,7 +1420,7 @@ export default function App() {
                         <div>
                           <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>ORIENTACIÓN / FORMATO *</div>
                           <select value={form.prodFormato} onChange={e => f("prodFormato", e.target.value)}
-                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
+                            style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
                             {PROD_FORMATOS.map(o => <option key={o} value={o}>{o}</option>)}
                           </select>
                         </div>
@@ -1428,42 +1428,42 @@ export default function App() {
                         <div>
                           <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>DURACIÓN ESTIMADA / CANTIDAD</div>
                           <input type="text" value={form.prodDuracion} onChange={e => f("prodDuracion", e.target.value)} placeholder="Ej. 30-45 seg, 10 fotos, 3 cápsulas..."
-                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
+                            style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
                         </div>
 
                         <div>
                           <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>TALENTO / LOCACIÓN REQUERIDA</div>
                           <input type="text" value={form.prodTalentoLocacion} onChange={e => f("prodTalentoLocacion", e.target.value)} placeholder="Ej. 2 jugadores Varonil, Estadio AKRON..."
-                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
+                            style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
                         </div>
 
                         <div>
                           <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>FECHA IDEAL DE ENTREGA</div>
                           <input type="date" value={form.fechaEntregaProduccion} onChange={e => f("fechaEntregaProduccion", e.target.value)}
-                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13, colorScheme: "dark" }} />
+                            style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13, colorScheme: "light" }} />
                         </div>
 
                         <div>
                           <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>¿QUIÉN AUTORIZA EL CORTE FINAL?</div>
                           <input type="text" value={form.clienteAutoriza} onChange={e => f("clienteAutoriza", e.target.value)} placeholder="Ej. MKT, Caliente, Comercial..."
-                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
+                            style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
                         </div>
 
                         <div style={{ gridColumn: "1/-1" }}>
                           <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>DETALLES / REFERENCIAS DE PRODUCCIÓN</div>
                           <textarea value={form.notasProduccion} onChange={e => f("notasProduccion", e.target.value)} placeholder="Guion, menciones obligatorias de marca, vestuario, referencias..." rows={2}
-                            style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13, resize: "vertical", fontFamily: "inherit" }} />
+                            style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13, resize: "vertical", fontFamily: "inherit" }} />
                         </div>
 
                         {isAdmin && (
                           <>
-                            <div style={{ gridColumn: "1/-1", borderTop: "1px solid #261a05", paddingTop: 12, marginTop: 2, fontSize: 11, fontWeight: 800, color: "#93c5fd" }}>
+                            <div style={{ gridColumn: "1/-1", borderTop: "1px solid #E2E8F0", paddingTop: 12, marginTop: 2, fontSize: 11, fontWeight: 800, color: "#002B5C" }}>
                               🔒 ASIGNACIÓN INTERNA (SOLO BRANDED CONTENT)
                             </div>
                             <div>
                               <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>RESPONSABLE DE PRODUCCIÓN</div>
                               <select value={form.cmProduccion} onChange={e => f("cmProduccion", e.target.value)}
-                                style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fff", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
+                                style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13 }}>
                                 <option value="">Por asignar...</option>
                                 {CMS.map(o => <option key={o} value={o}>{o}</option>)}
                               </select>
@@ -1471,7 +1471,7 @@ export default function App() {
                             <div>
                               <div style={{ fontSize: 11, color: "#777", marginBottom: 6, fontWeight: 700 }}>ESTATUS PRODUCCIÓN</div>
                               <select value={form.estatusProduccion} onChange={e => f("estatusProduccion", e.target.value)}
-                                style={{ width: "100%", background: "#0a0a0a", border: "1px solid #2a2a2a", color: "#fcd34d", borderRadius: 8, padding: "10px 12px", fontSize: 13, fontWeight: 700 }}>
+                                style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#002B5C", borderRadius: 8, padding: "10px 12px", fontSize: 13, fontWeight: 700 }}>
                                 {ESTATUS_PROD.map(e => <option key={e} value={e}>{e}</option>)}
                               </select>
                             </div>
@@ -1484,11 +1484,11 @@ export default function App() {
 
                 <div style={{ display: "flex", gap: 12, marginTop: 26 }}>
                   <button type="button" onClick={() => { setView("tabla"); setForm(emptyForm); setEditId(null); }}
-                    style={{ flex: 1, padding: "13px 0", borderRadius: 10, border: "1px solid #333", background: "transparent", color: "#888", fontSize: 15, cursor: "pointer", fontWeight: 600 }}>
+                    style={{ flex: 1, padding: "13px 0", borderRadius: 10, border: "1px solid #CBD5E1", background: "#FFFFFF", color: "#475569", fontSize: 15, cursor: "pointer", fontWeight: 600 }}>
                     Cancelar
                   </button>
                   <button type="button" onClick={handleSubmit}
-                    style={{ flex: 2, padding: "13px 0", borderRadius: 10, border: "none", background: "#BD0000", color: "#fff", fontSize: 15, cursor: "pointer", fontWeight: 800 }}>
+                    style={{ flex: 2, padding: "13px 0", borderRadius: 10, border: "none", background: "#CE1126", color: "#fff", fontSize: 15, cursor: "pointer", fontWeight: 800 }}>
                     {editId ? "Guardar cambios" : (isAdmin ? "Guardar y notificar" : "Enviar a Junta de Lunes")}
                   </button>
                 </div>
@@ -1500,10 +1500,10 @@ export default function App() {
               <div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 24 }}>
                   {[
-                    ["Total Solicitudes", compromisos.length, "#1f2937", "#fff"],
-                    ["✅ Publicados", compromisos.filter(c => c.estatus === "✅ Publicado").length, "#14532d", "#86efac"],
-                    ["🎬 Con Producción BC", statsAuditoria.conProduccion, "#451a03", "#fcd34d"],
-                    ["🚨 Extemporáneos", statsAuditoria.extemporaneos, "#7f1d1d", "#fca5a5"],
+                    ["Total Solicitudes", compromisos.length, "#002B5C", "#FFFFFF"],
+                    ["✅ Publicados", compromisos.filter(c => c.estatus === "✅ Publicado").length, "#166534", "#FFFFFF"],
+                    ["🎬 Con Producción BC", statsAuditoria.conProduccion, "#FFFFFF", "#002B5C"],
+                    ["🚨 Extemporáneos", statsAuditoria.extemporaneos, "#CE1126", "#FFFFFF"],
                   ].map(([label, val, bg, color]) => (
                     <div key={label} style={{ background: bg, borderRadius: 12, padding: "20px 16px", textAlign: "center" }}>
                       <div style={{ fontSize: 32, fontWeight: 800, color }}>{val}</div>
@@ -1514,51 +1514,51 @@ export default function App() {
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 16 }}>
                   {/* Por Área Solicitante */}
-                  <div style={{ background: "#111", borderRadius: 12, padding: 20, border: "1px solid #1e1e1e" }}>
+                  <div style={{ background: "#FFFFFF", borderRadius: 12, padding: 20, border: "1px solid #E2E8F0", boxShadow: "0 2px 8px rgba(0,43,92,0.05)" }}>
                     <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 14 }}>🏢 Demanda por Área Solicitante</div>
                     {Object.entries(statsAuditoria.porArea).map(([area, count]) => (
                       <div key={area} style={{ marginBottom: 12 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
-                          <span style={{ color: "#ddd" }}>{area}</span>
-                          <span style={{ fontWeight: 700, color: "#fff" }}>{count}</span>
+                          <span style={{ color: "#1E293B" }}>{area}</span>
+                          <span style={{ fontWeight: 700, color: "#002B5C" }}>{count}</span>
                         </div>
-                        <div style={{ height: 5, background: "#1a1a1a", borderRadius: 3 }}>
-                          <div style={{ height: "100%", width: `${compromisos.length ? (count / compromisos.length) * 100 : 0}%`, background: "#2563eb", borderRadius: 3 }} />
+                        <div style={{ height: 5, background: "#E2E8F0", borderRadius: 3 }}>
+                          <div style={{ height: "100%", width: `${compromisos.length ? (count / compromisos.length) * 100 : 0}%`, background: "#002B5C", borderRadius: 3 }} />
                         </div>
                       </div>
                     ))}
                   </div>
 
                   {/* Por Canal */}
-                  <div style={{ background: "#111", borderRadius: 12, padding: 20, border: "1px solid #1e1e1e" }}>
+                  <div style={{ background: "#FFFFFF", borderRadius: 12, padding: 20, border: "1px solid #E2E8F0", boxShadow: "0 2px 8px rgba(0,43,92,0.05)" }}>
                     <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 14 }}>📡 Impactos por Canal</div>
                     {Object.entries(statsAuditoria.porCanal).map(([canal, count]) => (
                       <div key={canal} style={{ marginBottom: 12 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
-                          <span style={{ color: "#ddd" }}>{canal}</span>
-                          <span style={{ fontWeight: 700, color: "#fff" }}>{count}</span>
+                          <span style={{ color: "#1E293B" }}>{canal}</span>
+                          <span style={{ fontWeight: 700, color: "#002B5C" }}>{count}</span>
                         </div>
-                        <div style={{ height: 5, background: "#1a1a1a", borderRadius: 3 }}>
-                          <div style={{ height: "100%", width: `${compromisos.length ? Math.min(100, (count / compromisos.length) * 100) : 0}%`, background: "#059669", borderRadius: 3 }} />
+                        <div style={{ height: 5, background: "#E2E8F0", borderRadius: 3 }}>
+                          <div style={{ height: "100%", width: `${compromisos.length ? Math.min(100, (count / compromisos.length) * 100) : 0}%`, background: "#16A34A", borderRadius: 3 }} />
                         </div>
                       </div>
                     ))}
                   </div>
 
                   {/* Carga por CM */}
-                  <div style={{ background: "#111", borderRadius: 12, padding: 20, border: "1px solid #1e1e1e" }}>
+                  <div style={{ background: "#FFFFFF", borderRadius: 12, padding: 20, border: "1px solid #E2E8F0", boxShadow: "0 2px 8px rgba(0,43,92,0.05)" }}>
                     <div style={{ fontWeight: 800, fontSize: 15, marginBottom: 14 }}>👤 Carga y Cumplimiento por CM</div>
                     {Object.entries(statsAuditoria.resumenCM).length === 0 ? (
-                      <div style={{ color: "#555", fontSize: 13 }}>Sin datos asignados aún</div>
+                      <div style={{ color: "#64748B", fontSize: 13 }}>Sin datos asignados aún</div>
                     ) : (
                       Object.entries(statsAuditoria.resumenCM).map(([cm, d]) => (
                         <div key={cm} style={{ marginBottom: 14 }}>
                           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
                             <span style={{ fontWeight: 600, fontSize: 13 }}>{cm}</span>
-                            <span style={{ fontSize: 12, color: "#888" }}>{d.publicados}/{d.total} publicados</span>
+                            <span style={{ fontSize: 12, color: "#475569" }}>{d.publicados}/{d.total} publicados</span>
                           </div>
-                          <div style={{ height: 6, background: "#1a1a1a", borderRadius: 3 }}>
-                            <div style={{ height: "100%", width: `${d.total ? (d.publicados / d.total) * 100 : 0}%`, background: "#BD0000", borderRadius: 3 }} />
+                          <div style={{ height: 6, background: "#E2E8F0", borderRadius: 3 }}>
+                            <div style={{ height: "100%", width: `${d.total ? (d.publicados / d.total) * 100 : 0}%`, background: "#CE1126", borderRadius: 3 }} />
                           </div>
                         </div>
                       ))
@@ -1573,9 +1573,9 @@ export default function App() {
 
       <style>{`
         * { box-sizing: border-box; }
-        select option { background: #1a1a1a; color: #fff; }
-        input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.4; }
-        ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: #0a0a0a; } ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
+        select option { background: #FFFFFF; color: #0F172A; }
+        input[type="time"]::-webkit-calendar-picker-indicator { opacity: 0.6; }
+        ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-track { background: #F4F7FB; } ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
         button:hover { opacity: 0.88; } select:focus, input:focus, textarea:focus { outline: 1px solid #BD0000; }
       `}</style>
     </div>
