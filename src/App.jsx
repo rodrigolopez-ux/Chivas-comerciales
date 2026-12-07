@@ -495,10 +495,24 @@ export default function App() {
   const [editQuotaAccount, setEditQuotaAccount] = useState("Chivas");
   const [savingQuotas, setSavingQuotas] = useState(false);
 
+  // Partidos (Varonil, Femenil, Tapatío) y Efemérides de la semana
+  // Estructura: { id, semanaInicio, dia, tipoEvento: "Partido" | "Efeméride", equipo: "Chivas" | "Chivas Femenil" | "Tapatío" | "Club / Institucional", rivalOTitulo, hora, sede: "Local (AKRON)" | "Visita" | "" }
+  const [eventosSemana, setEventosSemana] = useState([]);
+  const [showEventoModal, setShowEventoModal] = useState(false);
+  const [eventoForm, setEventoForm] = useState({
+    dia: "Sábado",
+    tipoEvento: "Partido",
+    equipo: "Chivas",
+    rivalOTitulo: "",
+    hora: "19:00",
+    sede: "Local (AKRON)"
+  });
+  const [savingEvento, setSavingEvento] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(() => ({ ...emptyForm, semanaInicio: getMondayISO(new Date()) }));
   const [editId, setEditId] = useState(null);
-  const [view, setView] = useState("tabla"); // tabla | calendario | semaforo | form | resumen
+  const [view, setView] = useState("calendario"); // calendario | tabla | semaforo | form | resumen
   const [selectedWeek, setSelectedWeek] = useState(() => getMondayISO(new Date())); // "ALL" o mondayISO
   const [ocultarCompletados, setOcultarCompletados] = useState(true);
   const [filtros, setFiltros] = useState({ cuenta: "", canal: "", cm: "", area: "", estatus: "" });
@@ -536,12 +550,14 @@ export default function App() {
         { data: compData, error: e1 },
         { data: semData, error: e2 },
         { data: cfgData },
-        { data: cuotasData }
+        { data: cuotasData },
+        { data: eventosData }
       ] = await Promise.all([
         supabase.from("compromisos").select("*").order("id", { ascending: true }),
         supabase.from("semaforo_semanal").select("*"),
         supabase.from("app_config").select("*").eq("clave", "telegram").maybeSingle(),
-        supabase.from("app_config").select("*").eq("clave", "cuotas_semaforo").maybeSingle()
+        supabase.from("app_config").select("*").eq("clave", "cuotas_semaforo").maybeSingle(),
+        supabase.from("app_config").select("*").eq("clave", "eventos_semana").maybeSingle()
       ]);
       if (e1) throw e1;
       if (compData) setCompromisos(compData.map(fromDB));
@@ -552,6 +568,9 @@ export default function App() {
       }
       if (cfgData && cfgData.valor) {
         setTelegramInfo(cfgData.valor);
+      }
+      if (eventosData && Array.isArray(eventosData.valor)) {
+        setEventosSemana(eventosData.valor);
       }
       if (cuotasData && cuotasData.valor) {
         // Merge seguro por si se agregan cuentas nuevas
@@ -648,6 +667,56 @@ export default function App() {
     setSavingQuotas(false);
     if (!error) showToast("Cupos restaurados a valores base ✓");
   };
+
+  const handleAddEvento = async () => {
+    if (!isAdmin) return;
+    if (!eventoForm.rivalOTitulo.trim()) {
+      showToast("Escribe el rival del partido o el nombre de la efeméride", "error");
+      return;
+    }
+    setSavingEvento(true);
+    const targetWeek = selectedWeek === "ALL" ? currentMonday : selectedWeek;
+    const nuevo = {
+      id: Date.now(),
+      semanaInicio: targetWeek,
+      dia: eventoForm.dia,
+      tipoEvento: eventoForm.tipoEvento,
+      equipo: eventoForm.tipoEvento === "Efeméride" ? "Club / Efeméride" : eventoForm.equipo,
+      rivalOTitulo: eventoForm.rivalOTitulo.trim(),
+      hora: eventoForm.tipoEvento === "Partido" ? eventoForm.hora : "",
+      sede: eventoForm.tipoEvento === "Partido" ? eventoForm.sede : "",
+    };
+    const nextList = [...eventosSemana, nuevo];
+    const { error } = await supabase
+      .from("app_config")
+      .upsert({ clave: "eventos_semana", valor: nextList });
+    setSavingEvento(false);
+    if (error) {
+      showToast("Error guardando evento: " + error.message, "error");
+    } else {
+      setEventosSemana(nextList);
+      setEventoForm(p => ({ ...p, rivalOTitulo: "" }));
+      setShowEventoModal(false);
+      showToast(`${nuevo.tipoEvento} agregado al calendario ✓`);
+    }
+  };
+
+  const handleDeleteEvento = async (evId) => {
+    if (!isAdmin) return;
+    const nextList = eventosSemana.filter(e => e.id !== evId);
+    const { error } = await supabase
+      .from("app_config")
+      .upsert({ clave: "eventos_semana", valor: nextList });
+    if (!error) {
+      setEventosSemana(nextList);
+      showToast("Evento eliminado");
+    }
+  };
+
+  const eventosSemanaActiva = useMemo(() => {
+    if (selectedWeek === "ALL") return eventosSemana;
+    return eventosSemana.filter(e => e.semanaInicio === selectedWeek);
+  }, [eventosSemana, selectedWeek]);
 
   // Filtrar compromisos pertenecientes a la semana seleccionada (o ALL para ver todas las tareas)
   const compromisosSemana = useMemo(() => {
@@ -791,8 +860,8 @@ export default function App() {
       form.recurrencia === "Diario" ||
       (form.recurrencia === "Personalizado" && form.diasPersonalizados?.length > 0);
 
-    if (!form.titulo || !form.cuentas?.length || !form.canales?.length || !tieneFecha || !form.tipo) {
-      showToast("Completa: título, cuenta(s), canal(es), día/fecha y tipo", "error");
+    if (!form.titulo || !form.cuentas?.length || !tieneFecha || !form.tipo) {
+      showToast("Completa: título, cuenta(s), día/fecha y formato", "error");
       return;
     }
 
@@ -935,33 +1004,50 @@ export default function App() {
   };
 
   const alertasSemaforoForm = useMemo(() => {
-    if (!form.cuentas?.length || !form.canales?.length || !form.dia) return [];
+    if (!form.cuentas?.length || !form.dia) return [];
     const alertas = [];
-    form.cuentas.forEach(cu => {
-      const validos = CANALES_POR_CUENTA[cu] || [];
-      form.canales.forEach(ca => {
-        if (!validos.includes(ca)) {
-          alertas.push({ tipo: "invalido", msg: `⚠️ ${cu} no opera en ${ca}.` });
-          return;
-        }
-        const { usados, max, estadoSem } = getOcupacion(cu, ca, form.dia);
-        const descontandoEdicion = editId ? 1 : 0;
-        const efectivos = Math.max(0, usados - descontandoEdicion);
-        if (max === 0) {
-          alertas.push({
-            tipo: "bloqueado",
-            msg: `🔴 ${cu} está en Semáforo ROJO: ${ca} está bloqueado (0 cupos). Sugerencia: migrar a IG Stories o WhatsApp según disponibilidad.`
-          });
-        } else if (efectivos >= max) {
-          alertas.push({
-            tipo: "lleno",
-            msg: `🟡 Cupo lleno en ${cu} · ${ca} para el ${form.dia} (${efectivos}/${max} usados en Semáforo ${estadoSem.toUpperCase()}).`
-          });
-        }
+
+    // 1. Verificar si hay partido ese día para alguna de las cuentas seleccionadas
+    const partidosDia = eventosSemanaActiva.filter(ev =>
+      ev.dia === form.dia &&
+      ev.tipoEvento === "Partido" &&
+      form.cuentas.includes(ev.equipo)
+    );
+    partidosDia.forEach(p => {
+      alertas.push({
+        tipo: "partido",
+        msg: `⚽ DÍA DE PARTIDO (${p.equipo} vs ${p.rivalOTitulo}${p.hora ? ` · ${p.hora}` : ""}): La disponibilidad durante el partido es restringida por compromisos contractuales de patrocinadores en vivo.`
       });
     });
+
+    // 2. Verificar cupos por canal (si seleccionaron canales)
+    if (form.canales?.length) {
+      form.cuentas.forEach(cu => {
+        const validos = CANALES_POR_CUENTA[cu] || [];
+        form.canales.forEach(ca => {
+          if (!validos.includes(ca)) {
+            alertas.push({ tipo: "invalido", msg: `⚠️ ${cu} no opera en ${ca}.` });
+            return;
+          }
+          const { usados, max, estadoSem } = getOcupacion(cu, ca, form.dia);
+          const descontandoEdicion = editId ? 1 : 0;
+          const efectivos = Math.max(0, usados - descontandoEdicion);
+          if (max === 0) {
+            alertas.push({
+              tipo: "bloqueado",
+              msg: `🔴 ${cu} está en Semáforo ROJO: ${ca} está bloqueado (0 cupos). Sugerencia: migrar a IG Stories o WhatsApp según disponibilidad.`
+            });
+          } else if (efectivos >= max) {
+            alertas.push({
+              tipo: "lleno",
+              msg: `🟡 Cupo lleno en ${cu} · ${ca} para el ${form.dia} (${efectivos}/${max} usados en Semáforo ${estadoSem.toUpperCase()}).`
+            });
+          }
+        });
+      });
+    }
     return alertas;
-  }, [form.cuentas, form.canales, form.dia, getOcupacion, editId]);
+  }, [form.cuentas, form.canales, form.dia, getOcupacion, editId, eventosSemanaActiva]);
 
   const filtered = useMemo(() => compromisosSemana.filter(c => {
     if (ocultarCompletados && !filtros.estatus && c.estatus === "✅ Publicado") {
@@ -1333,6 +1419,94 @@ export default function App() {
         </div>
       )}
 
+      {/* MODAL AGREGAR PARTIDO O EFEMÉRIDE DE LA SEMANA */}
+      {showEventoModal && isAdmin && (
+        <div onClick={() => setShowEventoModal(false)} style={{ position: "fixed", inset: 0, background: "rgba(0, 27, 58, 0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9998, padding: 16 }}>
+          <div onClick={e => e.stopPropagation()} style={{ background: "#FFFFFF", borderRadius: 16, padding: 28, maxWidth: 440, width: "100%", border: "1px solid #CBD5E1", boxShadow: "0 20px 40px rgba(0,43,92,0.2)" }}>
+            <div style={{ fontWeight: 800, fontSize: 19, color: "#002B5C", marginBottom: 4 }}>⚽ Partido / Efeméride de la Semana</div>
+            <div style={{ color: "#475569", fontSize: 12.5, marginBottom: 18 }}>
+              Semana activa: <b>{selectedWeek === "ALL" ? formatWeekRange(currentMonday) : formatWeekRange(selectedWeek)}</b>. Se mostrará fijado en el calendario para contextualizar ventanas y contratos en vivo.
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>TIPO DE EVENTO</div>
+                  <select value={eventoForm.tipoEvento} onChange={e => setEventoForm(p => ({ ...p, tipoEvento: e.target.value }))}
+                    style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A", fontWeight: 700 }}>
+                    <option value="Partido">⚽ Partido oficial / amistoso</option>
+                    <option value="Efeméride">🎂 Efeméride / Fecha clave</option>
+                  </select>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>DÍA DE LA SEMANA</div>
+                  <select value={eventoForm.dia} onChange={e => setEventoForm(p => ({ ...p, dia: e.target.value }))}
+                    style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A", fontWeight: 700 }}>
+                    {DIAS.map(d => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              {eventoForm.tipoEvento === "Partido" && (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>EQUIPO</div>
+                    <select value={eventoForm.equipo} onChange={e => setEventoForm(p => ({ ...p, equipo: e.target.value }))}
+                      style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A", fontWeight: 700 }}>
+                      <option value="Chivas">Chivas (Varonil)</option>
+                      <option value="Chivas Femenil">Chivas Femenil</option>
+                      <option value="Tapatío">Tapatío</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>SEDE</div>
+                    <select value={eventoForm.sede} onChange={e => setEventoForm(p => ({ ...p, sede: e.target.value }))}
+                      style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A" }}>
+                      <option value="Local (AKRON)">Local (Estadio AKRON)</option>
+                      <option value="Visita">Visita</option>
+                      <option value="Sede alterna">Sede alterna</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ display: "grid", gridTemplateColumns: eventoForm.tipoEvento === "Partido" ? "1fr 115px" : "1fr", gap: 10 }}>
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>
+                    {eventoForm.tipoEvento === "Partido" ? "RIVAL / TORNEO *" : "TÍTULO DE LA EFEMÉRIDE *"}
+                  </div>
+                  <input
+                    value={eventoForm.rivalOTitulo}
+                    onChange={e => setEventoForm(p => ({ ...p, rivalOTitulo: e.target.value }))}
+                    placeholder={eventoForm.tipoEvento === "Partido" ? "Ej. vs América (Final Ida)" : "Ej. Aniversario Estadio AKRON / Cumpleaños jugador"}
+                    style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A" }}
+                  />
+                </div>
+                {eventoForm.tipoEvento === "Partido" && (
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>HORA</div>
+                    <input
+                      type="time"
+                      value={eventoForm.hora}
+                      onChange={e => setEventoForm(p => ({ ...p, hora: e.target.value }))}
+                      style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A" }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", gap: 10, marginTop: 22 }}>
+              <button onClick={() => setShowEventoModal(false)} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px solid #CBD5E1", background: "#F8FAFC", color: "#334155", cursor: "pointer", fontWeight: 600 }}>Cancelar</button>
+              <button onClick={handleAddEvento} disabled={savingEvento} style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "none", background: "#CE1126", color: "#FFFFFF", cursor: "pointer", fontWeight: 800 }}>
+                {savingEvento ? "Guardando..." : "Fijar en calendario"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* HEADER */}
       <div style={{ background: "#002B5C", borderBottom: "3px solid #CE1126", padding: "0 24px" }}>
         <div style={{ maxWidth: 1260, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", minHeight: 64, flexWrap: "wrap", gap: 10, padding: "8px 0" }}>
@@ -1424,8 +1598,8 @@ export default function App() {
         <div style={{ maxWidth: 1260, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
           <div style={{ display: "flex", gap: 2, overflowX: "auto" }}>
             {[
-              ["tabla", "📋 Lista & Junta"],
               ["calendario", "🗓️ Calendario (Drag & Drop)"],
+              ["tabla", "📋 Lista & Junta"],
               ["semaforo", "🚦 Cupos & Reglas"],
               ...(!isCM ? [["form", editId ? "✏️ Editar Solicitud" : (isAdmin ? "➕ Nuevo Compromiso" : "➕ Solicitar Espacio")]] : []),
               ...(isAdmin ? [["resumen", "📊 Auditoría & Métricas"]] : [])
@@ -1544,8 +1718,25 @@ export default function App() {
                       const fechaCol = formatDayColumnDate(selectedWeek, idx);
                       return (
                         <div key={dia}>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, paddingLeft: 4 }}>
-                            {dia} {fechaCol ? `· ${fechaCol}` : ""}
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8, paddingLeft: 4 }}>
+                            <span style={{ fontSize: 12, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", letterSpacing: 1 }}>
+                              {dia} {fechaCol ? `· ${fechaCol}` : ""}
+                            </span>
+                            {eventosSemanaActiva.filter(ev => ev.dia === dia).map(ev => (
+                              <span key={ev.id} style={{
+                                fontSize: 11,
+                                fontWeight: 700,
+                                padding: "2px 9px",
+                                borderRadius: 20,
+                                background: ev.tipoEvento === "Partido" ? "#FEE2E2" : "#DBEAFE",
+                                color: ev.tipoEvento === "Partido" ? "#CE1126" : "#002B5C",
+                                border: `1px solid ${ev.tipoEvento === "Partido" ? "#FCA5A5" : "#93C5FD"}`
+                              }}>
+                                {ev.tipoEvento === "Partido"
+                                  ? `⚽ ${ev.equipo} vs ${ev.rivalOTitulo}${ev.hora ? ` (${ev.hora})` : ""} · Ventana restringida`
+                                  : `🎂 Efeméride: ${ev.rivalOTitulo}`}
+                              </span>
+                            ))}
                           </div>
                           {diaCompromisos.map(c => {
                             const firstCuenta = c.cuentas?.[0] || "";
@@ -1674,7 +1865,7 @@ export default function App() {
             {/* ─── VISTA 2: CALENDARIO SEMANAL ESTILO CLICKUP CON DRAG & DROP ─── */}
             {view === "calendario" && (
               <div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
                   <div>
                     <div style={{ fontWeight: 800, fontSize: 18, color: "#002B5C" }}>
                       🗓️ Tablero Semanal · {selectedWeek === "ALL" ? "Todas las semanas" : formatWeekRange(selectedWeek)}
@@ -1685,6 +1876,15 @@ export default function App() {
                         : "Arrastra y suelta (Drag & Drop) cualquier tarjeta entre columnas para reacomodar días en la junta del lunes."}
                     </div>
                   </div>
+
+                  {isAdmin && (
+                    <button
+                      onClick={() => setShowEventoModal(true)}
+                      style={{ background: "#002B5C", border: "none", color: "#FFFFFF", borderRadius: 8, padding: "8px 14px", fontSize: 12.5, fontWeight: 700, cursor: "pointer", display: "flex", alignItems: "center", gap: 6 }}
+                    >
+                      ⚽ + Partido / Efeméride
+                    </button>
+                  )}
                 </div>
 
                 {/* Grid horizontal de 7 columnas (Lunes a Domingo) */}
@@ -1734,6 +1934,46 @@ export default function App() {
                             {colItems.length}
                           </span>
                         </div>
+
+                        {/* Contexto del día: Partidos (Varonil/Femenil/Tapatío) y Efemérides */}
+                        {(() => {
+                          const dayEvents = eventosSemanaActiva.filter(ev => ev.dia === dia);
+                          if (dayEvents.length === 0) return null;
+                          return (
+                            <div style={{ padding: "8px 8px 0 8px", display: "flex", flexDirection: "column", gap: 5 }}>
+                              {dayEvents.map(ev => {
+                                const isMatch = ev.tipoEvento === "Partido";
+                                return (
+                                  <div key={ev.id} style={{
+                                    background: isMatch ? "#FEF2F2" : "#EFF6FF",
+                                    border: `1px solid ${isMatch ? "#FCA5A5" : "#93C5FD"}`,
+                                    borderRadius: 8,
+                                    padding: "6px 8px",
+                                    fontSize: 11,
+                                    position: "relative"
+                                  }}>
+                                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 4 }}>
+                                      <span style={{ fontWeight: 800, color: isMatch ? "#CE1126" : "#002B5C" }}>
+                                        {isMatch ? `⚽ ${ev.equipo}` : "🎂 Efeméride"}
+                                      </span>
+                                      {isAdmin && (
+                                        <button onClick={() => handleDeleteEvento(ev.id)} title="Quitar evento" style={{ background: "none", border: "none", color: "#94A3B8", cursor: "pointer", fontSize: 11, lineHeight: 1 }}>✕</button>
+                                      )}
+                                    </div>
+                                    <div style={{ fontWeight: 700, color: "#0F172A", marginTop: 1 }}>
+                                      {isMatch ? `vs ${ev.rivalOTitulo}` : ev.rivalOTitulo}
+                                    </div>
+                                    {isMatch && (
+                                      <div style={{ fontSize: 10, color: "#7F1D1D", marginTop: 2 }}>
+                                        {ev.hora ? `🕒 ${ev.hora}` : ""}{ev.sede ? ` · ${ev.sede}` : ""} · ⚠️ Cupo restringido en juego
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          );
+                        })()}
 
                         {/* Tarjetas dentro del día */}
                         <div style={{ padding: 8, display: "flex", flexDirection: "column", gap: 8, flex: 1 }}>
@@ -1897,6 +2137,9 @@ export default function App() {
                         </div>
                         <div style={{ fontSize: 13, color: "#475569", marginTop: 2 }}>
                           Ajusta aquí cuántas publicaciones diarias permite cada canal en Verde, Amarillo o Rojo sin editar código. Pon <b>0</b> para bloquear el canal.
+                        </div>
+                        <div style={{ fontSize: 11.5, color: "#002B5C", background: "#EFF6FF", padding: "5px 10px", borderRadius: 6, marginTop: 6, display: "inline-block" }}>
+                          🕒 <b>Próxima fase (Mediano plazo):</b> Bloqueo por franjas horarias / Prime Time según métricas de rendimiento.
                         </div>
                       </div>
 
@@ -2063,7 +2306,9 @@ export default function App() {
                   </div>
 
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Canal(es) / Red(es) Social(es) * (Multi-input)</div>
+                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>
+                      Canal(es) / Red(es) Social(es) <span style={{ fontWeight: 500, color: "#64748B", textTransform: "none" }}>(Opcional — si lo dejas vacío se asigna en junta)</span>
+                    </div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       {CANALES.map(ca => {
                         const sel = form.canales?.includes(ca);
