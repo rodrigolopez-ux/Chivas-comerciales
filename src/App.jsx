@@ -1052,7 +1052,7 @@ export default function App() {
       (form.recurrencia === "Personalizado" && form.diasPersonalizados?.length > 0);
 
     if (!form.titulo || !form.cuentas?.length || !tieneFecha || !form.tipo) {
-      showToast("Completa: título, cuenta(s), día/fecha y formato", "error");
+      showToast("Completa: título, cuenta(s), fecha exacta y formato", "error");
       return;
     }
 
@@ -1928,7 +1928,7 @@ export default function App() {
                   ["cuenta", "Cuenta", CUENTAS],
                   ["canal", "Canal", CANALES],
                   ["area", "Área", AREAS_SOLICITANTES],
-                  ["cm", "CM", CMS],
+                  ...(!isMKT ? [["cm", "CM", CMS]] : []),
                   ["estatus", "Estatus", ESTATUS]
                 ].map(([k, label, opts]) => (
                   <select key={k} value={filtros[k]} onChange={e => setFiltros(p => ({ ...p, [k]: e.target.value }))}
@@ -1986,11 +1986,18 @@ export default function App() {
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                     {DIAS.map((dia, idx) => {
-                      const diaCompromisos = filtered.filter(c =>
-                        c.dia === dia ||
-                        c.recurrencia === "Diario" ||
-                        (c.recurrencia === "Personalizado" && c.diasPersonalizados?.includes(dia))
-                      );
+                      const diaCompromisos = filtered.filter(c => {
+                        const diasDeFechas = (c.fechasEspecificas || []).map(fd => {
+                          const dt = new Date(fd + "T12:00:00");
+                          return ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][dt.getDay()];
+                        });
+                        return (
+                          c.dia === dia ||
+                          diasDeFechas.includes(dia) ||
+                          c.recurrencia === "Diario" ||
+                          (c.recurrencia === "Personalizado" && c.diasPersonalizados?.includes(dia))
+                        );
+                      });
                       if (diaCompromisos.length === 0) return null;
                       const fechaCol = formatDayColumnDate(selectedWeek, idx);
                       return (
@@ -2173,11 +2180,18 @@ export default function App() {
                 {/* Grid horizontal de 7 columnas (Lunes a Domingo) */}
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(175px, 1fr))", gap: 10, overflowX: "auto", paddingBottom: 12, alignItems: "start" }}>
                   {DIAS.map((dia, idx) => {
-                    const colItems = filtered.filter(c =>
-                      c.dia === dia ||
-                      c.recurrencia === "Diario" ||
-                      (c.recurrencia === "Personalizado" && c.diasPersonalizados?.includes(dia))
-                    );
+                    const colItems = filtered.filter(c => {
+                      const diasDeFechas = (c.fechasEspecificas || []).map(fd => {
+                        const dt = new Date(fd + "T12:00:00");
+                        return ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][dt.getDay()];
+                      });
+                      return (
+                        c.dia === dia ||
+                        diasDeFechas.includes(dia) ||
+                        c.recurrencia === "Diario" ||
+                        (c.recurrencia === "Personalizado" && c.diasPersonalizados?.includes(dia))
+                      );
+                    });
                     const fechaStr = formatDayColumnDate(selectedWeek, idx);
                     const isOver = dragOverDia === dia;
 
@@ -2634,45 +2648,23 @@ export default function App() {
                     </div>
                   )}
 
+                  {/* FECHAS EXACTAS + AVISO DE RECURRENCIA */}
                   <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>Frecuencia y Día de Publicación *</div>
-                    <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-                      {RECURRENCIAS.map(r => (
-                        <button type="button" key={r} onClick={() => f("recurrencia", r)}
-                          style={{ padding: "7px 14px", borderRadius: 8, border: `1px solid ${form.recurrencia === r ? "#CE1126" : "#CBD5E1"}`, background: form.recurrencia === r ? "#CE1126" : "#FFFFFF", color: form.recurrencia === r ? "#FFFFFF" : "#475569", fontSize: 13, cursor: "pointer", fontWeight: form.recurrencia === r ? 700 : 400 }}>
-                          {r}
-                        </button>
-                      ))}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 6 }}>
+                      <div style={{ fontSize: 12, color: "#002B5C", fontWeight: 800, textTransform: "uppercase" }}>
+                        📅 Fecha(s) exacta(s) de publicación *
+                      </div>
+                      {(form.fechasEspecificas || []).length > 0 && (
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: "#002B5C", background: "#EFF6FF", padding: "3px 9px", borderRadius: 6, border: "1px solid #93C5FD" }}>
+                          {[...form.fechasEspecificas].sort().map(fd => {
+                            const dt = new Date(fd + "T12:00:00");
+                            const diasMap = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+                            return `${diasMap[dt.getDay()]} ${dt.toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`;
+                          }).join(" · ")}
+                        </span>
+                      )}
                     </div>
 
-                    {(form.recurrencia === "Una vez" || form.recurrencia === "Semanal") && (
-                      <select value={form.dia} onChange={e => f("dia", e.target.value)}
-                        style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: form.dia ? "#0F172A" : "#64748B", borderRadius: 8, padding: "11px 12px", fontSize: 14 }}>
-                        <option value="">Selecciona día de la semana...</option>
-                        {DIAS.map(o => <option key={o} value={o}>{o}</option>)}
-                      </select>
-                    )}
-
-                    {form.recurrencia === "Personalizado" && (
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        {DIAS.map(d => {
-                          const sel = form.diasPersonalizados?.includes(d);
-                          return (
-                            <button type="button" key={d} onClick={() => {
-                              const curr = form.diasPersonalizados || [];
-                              f("diasPersonalizados", sel ? curr.filter(x => x !== d) : [...curr, d]);
-                            }}
-                              style={{ padding: "8px 14px", borderRadius: 8, border: `1px solid ${sel ? "#002B5C" : "#CBD5E1"}`, background: sel ? "#002B5C" : "#FFFFFF", color: sel ? "#FFFFFF" : "#475569", fontSize: 13, cursor: "pointer", fontWeight: sel ? 700 : 400 }}>
-                              {DIAS_CORTO[d]}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 8, fontWeight: 700, textTransform: "uppercase" }}>📅 Fechas exactas (opcional — ajusta día y semana automáticamente)</div>
                     <MiniCalendar
                       selected={form.fechasEspecificas || []}
                       onChange={fechas => {
@@ -2681,20 +2673,100 @@ export default function App() {
                           const sorted = [...fechas].sort();
                           const dt = new Date(sorted[0] + "T12:00:00");
                           const diasMap = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-                          if (!form.dia) f("dia", diasMap[dt.getDay()]);
+                          f("dia", diasMap[dt.getDay()]);
                           f("semanaInicio", getMondayISO(dt));
+                        } else {
+                          f("dia", "");
                         }
                       }}
                     />
+
+                    {/* Toggle de publicación recurrente */}
+                    <div style={{ marginTop: 12, background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 10, padding: "10px 14px" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <input
+                          type="checkbox"
+                          id="isRecurrente"
+                          checked={form.recurrencia && form.recurrencia !== "Una vez"}
+                          onChange={e => {
+                            if (e.target.checked) {
+                              f("recurrencia", "Semanal");
+                            } else {
+                              f("recurrencia", "Una vez");
+                              f("diasPersonalizados", []);
+                            }
+                          }}
+                          style={{ width: 16, height: 16, accentColor: "#002B5C" }}
+                        />
+                        <label htmlFor="isRecurrente" style={{ fontSize: 13, color: "#0F172A", cursor: "pointer", fontWeight: 600 }}>
+                          🔁 Esta publicación es recurrente (se repite varias semanas o días)
+                        </label>
+                      </div>
+
+                      {form.recurrencia && form.recurrencia !== "Una vez" && (
+                        <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: 10 }}>
+                          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                            {["Semanal", "Diario", "Personalizado"].map(r => (
+                              <button
+                                type="button"
+                                key={r}
+                                onClick={() => f("recurrencia", r)}
+                                style={{
+                                  padding: "6px 12px",
+                                  borderRadius: 7,
+                                  border: `1px solid ${form.recurrencia === r ? "#002B5C" : "#CBD5E1"}`,
+                                  background: form.recurrencia === r ? "#002B5C" : "#FFFFFF",
+                                  color: form.recurrencia === r ? "#FFFFFF" : "#475569",
+                                  fontSize: 12,
+                                  cursor: "pointer",
+                                  fontWeight: 700
+                                }}
+                              >
+                                {r === "Semanal" ? "Cada semana (mismo día)" : r === "Diario" ? "Todos los días" : "Días específicos de la semana"}
+                              </button>
+                            ))}
+                          </div>
+
+                          {form.recurrencia === "Personalizado" && (
+                            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                              {DIAS.map(d => {
+                                const sel = form.diasPersonalizados?.includes(d);
+                                return (
+                                  <button
+                                    type="button"
+                                    key={d}
+                                    onClick={() => {
+                                      const curr = form.diasPersonalizados || [];
+                                      f("diasPersonalizados", sel ? curr.filter(x => x !== d) : [...curr, d]);
+                                    }}
+                                    style={{
+                                      padding: "6px 12px",
+                                      borderRadius: 7,
+                                      border: `1px solid ${sel ? "#CE1126" : "#CBD5E1"}`,
+                                      background: sel ? "#CE1126" : "#FFFFFF",
+                                      color: sel ? "#FFFFFF" : "#475569",
+                                      fontSize: 12,
+                                      cursor: "pointer",
+                                      fontWeight: 700
+                                    }}
+                                  >
+                                    {d}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* SUBIDA DIRECTA DE GRÁFICOS (JPG, PNG, PDF) + RESPALDO TELEGRAM */}
                   <div style={{ gridColumn: "1/-1", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 12, padding: 16 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 6 }}>
+                    <div style={{ marginBottom: 8 }}>
                       <div style={{ fontSize: 12, color: "#002B5C", fontWeight: 800, textTransform: "uppercase" }}>
                         📎 Gráficos y Artes Finales (Solo JPG, PNG o PDF)
                       </div>
-                      <span style={{ fontSize: 11, color: "#64748B" }}>Se respalda en Telegram y se auto-depura al llegar a 750 MB</span>
                     </div>
 
                     <label style={{
