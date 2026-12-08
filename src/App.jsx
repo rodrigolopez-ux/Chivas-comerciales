@@ -57,41 +57,49 @@ const DEFAULT_CUOTAS_SEMAFORO = {
     verde:    { "X (Twitter)": 2, "Instagram Feed": 1, "IG Stories": 4, "Facebook": 3, "TikTok": 2, "WhatsApp Institucional": 2, "YouTube Institucional": 2 },
     amarillo: { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 2, "TikTok": 1, "WhatsApp Institucional": 1, "YouTube Institucional": 1 },
     rojo:     { "X (Twitter)": 1, "Instagram Feed": 0, "IG Stories": 2, "Facebook": 1, "TikTok": 0, "WhatsApp Institucional": 0, "YouTube Institucional": 1 },
+    partido:  { "X (Twitter)": 0, "Instagram Feed": 0, "IG Stories": 2, "Facebook": 0, "TikTok": 0, "WhatsApp Institucional": 1, "YouTube Institucional": 0 },
   },
   "Chivas Femenil": {
     verde:    { "X (Twitter)": 3, "Instagram Feed": 2, "IG Stories": 5, "Facebook": 3, "TikTok": 2, "WhatsApp Institucional": 2, "YouTube Institucional": 2 },
     amarillo: { "X (Twitter)": 2, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 2, "TikTok": 1, "WhatsApp Institucional": 1, "YouTube Institucional": 1 },
     rojo:     { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 2, "Facebook": 1, "TikTok": 0, "WhatsApp Institucional": 1, "YouTube Institucional": 1 },
+    partido:  { "X (Twitter)": 0, "Instagram Feed": 0, "IG Stories": 2, "Facebook": 0, "TikTok": 0, "WhatsApp Institucional": 1, "YouTube Institucional": 0 },
   },
   "Tapatío": {
     verde:    { "X (Twitter)": 2, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 2, "YouTube Institucional": 2 },
     amarillo: { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 2, "Facebook": 1, "YouTube Institucional": 1 },
     rojo:     { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 2, "Facebook": 1, "YouTube Institucional": 1 },
+    partido:  { "X (Twitter)": 0, "Instagram Feed": 0, "IG Stories": 2, "Facebook": 0, "YouTube Institucional": 0 },
   },
   "CHIVASTV": {
     verde:    { "X (Twitter)": 3, "Instagram Feed": 2, "IG Stories": 4, "Facebook": 3, "TikTok": 2, "WhatsApp Institucional": 2, "YouTube Institucional": 3 },
     amarillo: { "X (Twitter)": 2, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 2, "TikTok": 1, "WhatsApp Institucional": 1, "YouTube Institucional": 2 },
     rojo:     { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 2, "Facebook": 1, "TikTok": 1, "WhatsApp Institucional": 0, "YouTube Institucional": 2 },
+    partido:  { "X (Twitter)": 1, "Instagram Feed": 0, "IG Stories": 2, "Facebook": 1, "TikTok": 0, "WhatsApp Institucional": 0, "YouTube Institucional": 1 },
   },
   "Estadio AKRON": {
     verde:    { "X (Twitter)": 2, "Instagram Feed": 2, "IG Stories": 4, "Facebook": 2, "TikTok": 2, "WhatsApp Institucional": 2 },
     amarillo: { "X (Twitter)": 2, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 2, "TikTok": 1, "WhatsApp Institucional": 1 },
     rojo:     { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 1, "TikTok": 1, "WhatsApp Institucional": 0 },
+    partido:  { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 1, "TikTok": 1, "WhatsApp Institucional": 1 },
   },
   "Chivas en Inglés": {
     verde:    { "X (Twitter)": 3 },
     amarillo: { "X (Twitter)": 2 },
     rojo:     { "X (Twitter)": 1 },
+    partido:  { "X (Twitter)": 1 },
   },
   "Rebaño Chivas": {
     verde:    { "Facebook": 2 },
     amarillo: { "Facebook": 2 },
     rojo:     { "Facebook": 2 },
+    partido:  { "Facebook": 1 },
   },
   "Chivas Esports": {
     verde:    { "X (Twitter)": 3, "Instagram Feed": 2, "IG Stories": 4, "TikTok": 2, "Twitch": 2, "Discord": 3, "YouTube Institucional": 2 },
     amarillo: { "X (Twitter)": 2, "Instagram Feed": 1, "IG Stories": 3, "Facebook": 1, "TikTok": 2, "Twitch": 1, "Discord": 2, "YouTube Institucional": 1 },
     rojo:     { "X (Twitter)": 2, "Instagram Feed": 1, "IG Stories": 2, "TikTok": 1, "Twitch": 1, "Discord": 2, "YouTube Institucional": 1 },
+    partido:  { "X (Twitter)": 1, "Instagram Feed": 1, "IG Stories": 2, "TikTok": 1, "Twitch": 1, "Discord": 2, "YouTube Institucional": 1 },
   }
 };
 
@@ -208,6 +216,13 @@ function inferWeekFromDateStr(isoDate) {
   } catch {
     return null;
   }
+}
+
+function eventAppliesToAccount(ev, cuenta) {
+  if (ev.tipoEvento !== "Partido") return false;
+  if (ev.equipo === cuenta) return true;
+  if (cuenta === "Estadio AKRON" && (ev.sede || "").toUpperCase().includes("AKRON")) return true;
+  return false;
 }
 
 function recurrenciaLabel(c) {
@@ -608,6 +623,7 @@ export default function App() {
               verde: { ...(prev[cu]?.verde || {}), ...(cuotasData.valor[cu]?.verde || {}) },
               amarillo: { ...(prev[cu]?.amarillo || {}), ...(cuotasData.valor[cu]?.amarillo || {}) },
               rojo: { ...(prev[cu]?.rojo || {}), ...(cuotasData.valor[cu]?.rojo || {}) },
+              partido: { ...(prev[cu]?.partido || {}), ...(cuotasData.valor[cu]?.partido || {}) },
             };
           });
           return merged;
@@ -759,20 +775,32 @@ export default function App() {
   }, [compromisos, selectedWeek]);
 
   const getOcupacion = useCallback((cuenta, canal, dia) => {
-    const activos = compromisosSemana.filter(c =>
-      c.estatus !== "⏸️ Reprogramado / Rechazado" &&
-      c.cuentas?.includes(cuenta) &&
-      c.canales?.includes(canal) &&
-      (
-        c.dia === dia ||
-        c.recurrencia === "Diario" ||
-        (c.recurrencia === "Personalizado" && c.diasPersonalizados?.includes(dia))
-      )
+    const activos = compromisosSemana.filter(c => {
+      const diasDeFechas = (c.fechasEspecificas || []).map(fd => {
+        const dt = new Date(fd + "T12:00:00");
+        return ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"][dt.getDay()];
+      });
+      return (
+        c.estatus !== "⏸️ Reprogramado / Rechazado" &&
+        c.cuentas?.includes(cuenta) &&
+        c.canales?.includes(canal) &&
+        (
+          c.dia === dia ||
+          diasDeFechas.includes(dia) ||
+          c.recurrencia === "Diario" ||
+          (c.recurrencia === "Personalizado" && c.diasPersonalizados?.includes(dia))
+        )
+      );
+    });
+    const hayPartidoEseDia = eventosSemanaActiva.some(
+      ev => ev.dia === dia && eventAppliesToAccount(ev, cuenta)
     );
     const estadoSem = semaforo[cuenta] || "verde";
-    const maxCupo = cuotasSemaforo[cuenta]?.[estadoSem]?.[canal] ?? 2;
-    return { usados: activos.length, max: maxCupo, estadoSem };
-  }, [compromisosSemana, semaforo, cuotasSemaforo]);
+    const maxCupo = hayPartidoEseDia
+      ? (cuotasSemaforo[cuenta]?.partido?.[canal] ?? 0)
+      : (cuotasSemaforo[cuenta]?.[estadoSem]?.[canal] ?? 2);
+    return { usados: activos.length, max: maxCupo, estadoSem, esDiaPartido: hayPartidoEseDia };
+  }, [compromisosSemana, semaforo, cuotasSemaforo, eventosSemanaActiva]);
 
   const sendTelegram = async (msg) => {
     if (!telegramInfo.token || !telegramInfo.chatId) return;
@@ -1198,16 +1226,17 @@ export default function App() {
     if (!form.cuentas?.length || !form.dia) return [];
     const alertas = [];
 
-    // 1. Verificar si hay partido ese día para alguna de las cuentas seleccionadas
+    // 1. Verificar si hay partido/evento ese día para alguna de las cuentas seleccionadas (incluye vínculo automático con Estadio AKRON)
     const partidosDia = eventosSemanaActiva.filter(ev =>
       ev.dia === form.dia &&
-      ev.tipoEvento === "Partido" &&
-      form.cuentas.includes(ev.equipo)
+      form.cuentas.some(cu => eventAppliesToAccount(ev, cu))
     );
     partidosDia.forEach(p => {
+      const rivalTxt = /^vs\.?\s/i.test(p.rivalOTitulo.trim()) ? p.rivalOTitulo : `vs ${p.rivalOTitulo}`;
+      const viaAkron = form.cuentas.includes("Estadio AKRON") && p.equipo !== "Estadio AKRON" ? " · Vinculado a Estadio AKRON" : "";
       alertas.push({
         tipo: "partido",
-        msg: `⚽ DÍA DE PARTIDO (${p.equipo} vs ${p.rivalOTitulo}${p.hora ? ` · ${p.hora}` : ""}): La disponibilidad durante el partido es restringida por compromisos contractuales de patrocinadores en vivo.`
+        msg: `⚽ DÍA DE PARTIDO / EVENTO (${p.equipo} ${rivalTxt}${p.hora ? ` · ${p.hora}` : ""}${viaAkron}): Aplican los cupos especiales configurados para día de partido.`
       });
     });
 
@@ -1728,12 +1757,20 @@ export default function App() {
               {eventoForm.tipoEvento === "Partido" && (
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   <div>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>EQUIPO</div>
-                    <select value={eventoForm.equipo} onChange={e => setEventoForm(p => ({ ...p, equipo: e.target.value }))}
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>CUENTA / EQUIPO</div>
+                    <select value={eventoForm.equipo} onChange={e => {
+                      const val = e.target.value;
+                      setEventoForm(p => ({
+                        ...p,
+                        equipo: val,
+                        sede: val === "Estadio AKRON" ? "Estadio AKRON" : p.sede
+                      }));
+                    }}
                       style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A", fontWeight: 700 }}>
                       <option value="Chivas">Chivas (Varonil)</option>
                       <option value="Chivas Femenil">Chivas Femenil</option>
                       <option value="Tapatío">Tapatío</option>
+                      <option value="Estadio AKRON">Estadio AKRON (Partido / Evento)</option>
                     </select>
                   </div>
                   <div>
@@ -1742,21 +1779,33 @@ export default function App() {
                       style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A" }}>
                       <option value="Local (AKRON)">Local (Estadio AKRON)</option>
                       <option value="Visita">Visita</option>
+                      <option value="Estadio AKRON">Estadio AKRON (Concierto / Evento)</option>
                       <option value="Sede alterna">Sede alterna</option>
                     </select>
                   </div>
+                  {(eventoForm.sede || "").includes("AKRON") && eventoForm.equipo !== "Estadio AKRON" && (
+                    <div style={{ gridColumn: "1/-1", fontSize: 11.5, color: "#002B5C", background: "#EFF6FF", padding: "6px 10px", borderRadius: 6, border: "1px solid #BFDBFE" }}>
+                      🏟️ Al ser en el <b>Estadio AKRON</b>, se vinculará automáticamente también con la cuenta <b>Estadio AKRON</b>.
+                    </div>
+                  )}
                 </div>
               )}
 
               <div style={{ display: "grid", gridTemplateColumns: eventoForm.tipoEvento === "Partido" ? "1fr 115px" : "1fr", gap: 10 }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C", marginBottom: 5 }}>
-                    {eventoForm.tipoEvento === "Partido" ? "RIVAL / TORNEO *" : "TÍTULO DE LA EFEMÉRIDE *"}
+                    {eventoForm.tipoEvento === "Partido"
+                      ? (eventoForm.equipo === "Estadio AKRON" ? "PARTIDO O EVENTO EN ESTADIO *" : "RIVAL / TORNEO *")
+                      : "TÍTULO DE LA EFEMÉRIDE *"}
                   </div>
                   <input
                     value={eventoForm.rivalOTitulo}
                     onChange={e => setEventoForm(p => ({ ...p, rivalOTitulo: e.target.value }))}
-                    placeholder={eventoForm.tipoEvento === "Partido" ? "Ej. vs América (Final Ida)" : "Ej. Aniversario Estadio AKRON / Cumpleaños jugador"}
+                    placeholder={
+                      eventoForm.tipoEvento === "Partido"
+                        ? (eventoForm.equipo === "Estadio AKRON" ? "Ej. Concierto Shakira / Selección Mexicana" : "Ej. Rayadas (Semifinal Ida)")
+                        : "Ej. Aniversario Estadio AKRON / Cumpleaños jugador"
+                    }
                     style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", borderRadius: 8, padding: "9px 10px", fontSize: 13, color: "#0F172A" }}
                   />
                 </div>
@@ -2017,8 +2066,8 @@ export default function App() {
                                 border: `1px solid ${ev.tipoEvento === "Partido" ? "#FCA5A5" : "#93C5FD"}`
                               }}>
                                 {ev.tipoEvento === "Partido"
-                                  ? `⚽ ${ev.equipo} vs ${ev.rivalOTitulo}${ev.hora ? ` (${ev.hora})` : ""} · Ventana restringida`
-                                  : `🎂 Efeméride: ${ev.rivalOTitulo}`}
+                                  ? `⚽ ${ev.equipo} ${/^vs\.?\s/i.test(ev.rivalOTitulo.trim()) ? ev.rivalOTitulo : `vs ${ev.rivalOTitulo}`}${ev.hora ? ` (${ev.hora})` : ""}${ev.sede ? ` · ${ev.sede}` : ""}`
+                                  : `🎂 Efeméride: ${ev.rivalOTitulo}${ev.sede ? ` · ${ev.sede}` : ""}`}
                               </span>
                             ))}
                           </div>
@@ -2258,11 +2307,13 @@ export default function App() {
                                       )}
                                     </div>
                                     <div style={{ fontWeight: 700, color: "#0F172A", marginTop: 1 }}>
-                                      {isMatch ? `vs ${ev.rivalOTitulo}` : ev.rivalOTitulo}
+                                      {isMatch
+                                        ? (/^vs\.?\s/i.test(ev.rivalOTitulo.trim()) ? ev.rivalOTitulo : `vs ${ev.rivalOTitulo}`)
+                                        : ev.rivalOTitulo}
                                     </div>
-                                    {isMatch && (
-                                      <div style={{ fontSize: 10, color: "#7F1D1D", marginTop: 2 }}>
-                                        {ev.hora ? `🕒 ${ev.hora}` : ""}{ev.sede ? ` · ${ev.sede}` : ""} · ⚠️ Cupo restringido en juego
+                                    {(ev.hora || ev.sede) && (
+                                      <div style={{ fontSize: 10, color: isMatch ? "#7F1D1D" : "#1E3A8A", marginTop: 2 }}>
+                                        {ev.hora ? `🕒 ${ev.hora}` : ""}{ev.hora && ev.sede ? " · " : ""}{ev.sede || ""}
                                       </div>
                                     )}
                                   </div>
@@ -2399,11 +2450,17 @@ export default function App() {
                     const col = COLORES_CUENTA[cu] || { accent: "#CE1126" };
                     return (
                       <div key={cu} style={{ background: "#FFFFFF", border: "1px solid #E2E8F0", borderRadius: 14, padding: 18, boxShadow: "0 2px 8px rgba(0,43,92,0.05)" }}>
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, paddingBottom: 10, borderBottom: "1px solid #E2E8F0" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, paddingBottom: 10, borderBottom: "1px solid #E2E8F0", gap: 6, flexWrap: "wrap" }}>
                           <div style={{ fontWeight: 800, fontSize: 15, color: col.accent }}>{cu}</div>
-                          <span style={{ background: meta.bg, border: `1px solid ${meta.border}`, color: meta.text, fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 20 }}>
-                            {meta.label}
-                          </span>
+                          {eventosSemanaActiva.some(ev => ev.dia === cuposDia && eventAppliesToAccount(ev, cu)) ? (
+                            <span style={{ background: "#FEE2E2", border: "1px solid #FCA5A5", color: "#CE1126", fontSize: 11, fontWeight: 800, padding: "3px 9px", borderRadius: 20 }}>
+                              ⚽ Regla Día de Partido
+                            </span>
+                          ) : (
+                            <span style={{ background: meta.bg, border: `1px solid ${meta.border}`, color: meta.text, fontSize: 11, fontWeight: 700, padding: "3px 9px", borderRadius: 20 }}>
+                              {meta.label}
+                            </span>
+                          )}
                         </div>
 
                         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -2472,14 +2529,15 @@ export default function App() {
                             <th style={{ padding: "10px 14px", borderRadius: "8px 0 0 0" }}>Canal de {editQuotaAccount}</th>
                             <th style={{ padding: "10px 14px", textAlign: "center" }}>🟢 Semáforo Verde</th>
                             <th style={{ padding: "10px 14px", textAlign: "center" }}>🟡 Semáforo Amarillo</th>
-                            <th style={{ padding: "10px 14px", textAlign: "center", borderRadius: "0 8px 0 0" }}>🔴 Semáforo Rojo</th>
+                            <th style={{ padding: "10px 14px", textAlign: "center" }}>🔴 Semáforo Rojo</th>
+                            <th style={{ padding: "10px 14px", textAlign: "center", background: "#CE1126", borderRadius: "0 8px 0 0" }}>⚽ Día de Partido / Evento</th>
                           </tr>
                         </thead>
                         <tbody>
                           {(CANALES_POR_CUENTA[editQuotaAccount] || []).map((ca, idx) => (
                             <tr key={ca} style={{ background: idx % 2 === 0 ? "#F8FAFC" : "#FFFFFF", borderBottom: "1px solid #E2E8F0" }}>
                               <td style={{ padding: "10px 14px", fontWeight: 700, color: "#0F172A" }}>{ca}</td>
-                              {["verde", "amarillo", "rojo"].map(st => {
+                              {["verde", "amarillo", "rojo", "partido"].map(st => {
                                 const val = cuotasSemaforo[editQuotaAccount]?.[st]?.[ca] ?? 0;
                                 return (
                                   <td key={st} style={{ padding: "8px 14px", textAlign: "center" }}>
