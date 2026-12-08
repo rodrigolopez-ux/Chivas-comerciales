@@ -2021,7 +2021,6 @@ export default function App() {
                             const isJunta = c.estatus === "📥 Por revisar en junta";
                             const numTestigos = (c.testigos || []).length;
                               const numArchivos = (c.archivos || []).length;
-                            const numArchivos = (c.archivos || []).length;
                             return (
                               <div
                                 key={c.id}
@@ -2272,7 +2271,6 @@ export default function App() {
                               const isJunta = c.estatus === "📥 Por revisar en junta";
                               const numTestigos = (c.testigos || []).length;
                               const numArchivos = (c.archivos || []).length;
-                            const numArchivos = (c.archivos || []).length;
 
                               return (
                                 <div
