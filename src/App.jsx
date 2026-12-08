@@ -5,6 +5,11 @@ import { createClient } from "@supabase/supabase-js";
 const SUPABASE_URL = "https://dtrpmwwegrukmpmknfad.supabase.co";
 const SUPABASE_KEY = "sb_publishable_YNPhRDWgVKqsWooVzQiuJg_UcQgDud9";
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+const STORAGE_BUCKET = "materiales";
+const STORAGE_MAX_BYTES = 750 * 1024 * 1024;    // 750 MB umbral de auto-limpieza
+const STORAGE_TARGET_BYTES = 500 * 1024 * 1024; // Purga hasta 500 MB
+const ALLOWED_MIME_TYPES = ["image/jpeg", "image/jpg", "image/png", "application/pdf"];
+const ALLOWED_EXTS = [".jpg", ".jpeg", ".png", ".pdf"];
 // ──────────────────────────────────────────────────────────────────────────
 
 // ─── CONTRASEÑAS DE ACCESO POR ROL ────────────────────────────────────────
@@ -227,7 +232,11 @@ const emptyForm = {
   patrocinador: "",
   cms: [],
   link: "",
+  archivos: [], // [{ id, name, path, url, size, type, uploadedAt }]
   testigos: [],
+  briefObjetivo: "",
+  briefCopy: "",
+  briefCtaTags: "",
   notas: "",
   estatus: "⏳ Pendiente",
   recurrencia: "Una vez",
@@ -255,6 +264,10 @@ function fromDB(row) {
     notasProduccion: "",
     semanaInicio: "",
     testigos: [],
+    archivos: [],
+    briefObjetivo: "",
+    briefCopy: "",
+    briefCtaTags: "",
   };
 
   const raw = row.notas_produccion || "";
@@ -269,6 +282,10 @@ function fromDB(row) {
         notasProduccion: parsed.notasProduccion || "",
         semanaInicio: parsed.semanaInicio || "",
         testigos: Array.isArray(parsed.testigos) ? parsed.testigos : [],
+        archivos: Array.isArray(parsed.archivos) ? parsed.archivos : [],
+        briefObjetivo: parsed.briefObjetivo || "",
+        briefCopy: parsed.briefCopy || "",
+        briefCtaTags: parsed.briefCtaTags || "",
       };
     } catch {}
   } else {
@@ -301,7 +318,11 @@ function fromDB(row) {
     patrocinador: row.patrocinador || "",
     cms: Array.isArray(row.cms) ? row.cms : [],
     link: row.link || "",
+    archivos: prodParsed.archivos,
     testigos: prodParsed.testigos,
+    briefObjetivo: prodParsed.briefObjetivo,
+    briefCopy: prodParsed.briefCopy,
+    briefCtaTags: prodParsed.briefCtaTags,
     notas: row.notas || "",
     estatus: row.estatus || "⏳ Pendiente",
     recurrencia: row.recurrencia || "Una vez",
@@ -348,6 +369,10 @@ function toDB(item) {
     notas_produccion: "__PROD_JSON__:" + JSON.stringify({
       semanaInicio: item.semanaInicio || getMondayISO(new Date()),
       testigos: Array.isArray(item.testigos) ? item.testigos : [],
+      archivos: Array.isArray(item.archivos) ? item.archivos : [],
+      briefObjetivo: item.briefObjetivo || "",
+      briefCopy: item.briefCopy || "",
+      briefCtaTags: item.briefCtaTags || "",
       prodTipo: item.prodTipo || "Video",
       prodFormato: item.prodFormato || "Vertical (9:16)",
       prodDuracion: item.prodDuracion || "",
@@ -527,12 +552,14 @@ export default function App() {
   const [draggedId, setDraggedId] = useState(null);
   const [dragOverDia, setDragOverDia] = useState(null);
 
-  // Modal de detalle de solicitud + carga de testigos
+  // Modal de detalle de solicitud + carga de testigos + subida de archivos JPG/PNG/PDF
   const [detailItemId, setDetailItemId] = useState(null);
   const [nuevoTestigoUrl, setNuevoTestigoUrl] = useState("");
   const [nuevoTestigoCanal, setNuevoTestigoCanal] = useState("");
   const [nuevoTestigoNota, setNuevoTestigoNota] = useState("");
   const [guardandoTestigo, setGuardandoTestigo] = useState(false);
+  const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [storageStats, setStorageStats] = useState({ usedBytes: 0, fileCount: 0 });
 
   const detailItem = useMemo(
     () => compromisos.find(c => c.id === detailItemId) || null,
@@ -596,6 +623,9 @@ export default function App() {
   useEffect(() => {
     if (!role) return;
     fetchAll();
+    if (role === "admin") {
+      checkAndCleanStorage();
+    }
 
     const channel = supabase
       .channel("chivas-realtime")
@@ -779,6 +809,164 @@ export default function App() {
     }
   };
 
+  // Reenviar archivos JPG/PNG/PDF a Telegram sin compresión (sendDocument) como respaldo en la nube
+  const sendTelegramDocuments = async (item, targetChatId, useThreadId = false) => {
+    if (!telegramInfo.token || !targetChatId) return;
+    const files = item.archivos || [];
+    for (const file of files) {
+      try {
+        const caption = `📎 <b>Material adjunto:</b> ${item.titulo}\n📄 ${file.name}${item.patrocinador ? ` (${item.patrocinador})` : ""}`;
+        const payload = {
+          chat_id: targetChatId,
+          document: file.url,
+          caption,
+          parse_mode: "HTML",
+        };
+        if (useThreadId && telegramInfo.threadId) {
+          payload.message_thread_id = parseInt(telegramInfo.threadId);
+        }
+        await fetch(`https://api.telegram.org/bot${telegramInfo.token}/sendDocument`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch {}
+    }
+  };
+
+  const sendTelegramAdminWithFiles = async (msg, item) => {
+    await sendTelegramAdmin(msg);
+    if (!telegramInfo.token || !(item.archivos || []).length) return;
+    const rawAdmins = (telegramInfo.adminChatId || "").trim();
+    const targets = rawAdmins
+      ? rawAdmins.split(",").map(s => s.trim()).filter(Boolean)
+      : (telegramInfo.chatId ? [telegramInfo.chatId.trim()] : []);
+    for (const chatId of targets) {
+      await sendTelegramDocuments(item, chatId, !rawAdmins);
+    }
+  };
+
+  const sendTelegramGroupWithFiles = async (msg, item) => {
+    await sendTelegram(msg);
+    if (telegramInfo.token && telegramInfo.chatId && (item.archivos || []).length > 0) {
+      await sendTelegramDocuments(item, telegramInfo.chatId, true);
+    }
+  };
+
+  // Verificar ocupación del bucket 'materiales' y ejecutar limpieza automática al llegar a 750 MB
+  const checkAndCleanStorage = useCallback(async () => {
+    try {
+      const { data: listData, error } = await supabase.storage
+        .from(STORAGE_BUCKET)
+        .list("", { limit: 1000, sortBy: { column: "created_at", order: "asc" } });
+      if (error || !listData) return;
+
+      const validFiles = listData.filter(f => f.name && f.id && f.metadata?.size);
+      let totalBytes = validFiles.reduce((acc, f) => acc + (f.metadata?.size || 0), 0);
+      setStorageStats({ usedBytes: totalBytes, fileCount: validFiles.length });
+
+      if (totalBytes >= STORAGE_MAX_BYTES) {
+        // Priorizar borrar primero archivos vinculados a tareas ya "✅ Publicado", luego los más antiguos
+        const publishedPaths = new Set();
+        compromisos.forEach(c => {
+          if (c.estatus === "✅ Publicado") {
+            (c.archivos || []).forEach(a => { if (a.path) publishedPaths.add(a.path); });
+          }
+        });
+
+        const sortedForPurge = [...validFiles].sort((a, b) => {
+          const aPub = publishedPaths.has(a.name) ? 0 : 1;
+          const bPub = publishedPaths.has(b.name) ? 0 : 1;
+          if (aPub !== bPub) return aPub - bPub;
+          return new Date(a.created_at || 0) - new Date(b.created_at || 0);
+        });
+
+        const toRemove = [];
+        for (const f of sortedForPurge) {
+          if (totalBytes <= STORAGE_TARGET_BYTES) break;
+          toRemove.push(f.name);
+          totalBytes -= (f.metadata?.size || 0);
+        }
+
+        if (toRemove.length > 0) {
+          await supabase.storage.from(STORAGE_BUCKET).remove(toRemove);
+          setStorageStats({ usedBytes: Math.max(0, totalBytes), fileCount: validFiles.length - toRemove.length });
+          showToast(`🧹 Auto-limpieza: se depuraron ${toRemove.length} archivo(s) antiguos para mantener espacio libre`);
+        }
+      }
+    } catch {}
+  }, [compromisos]);
+
+  // Subir archivos JPG, PNG o PDF a Supabase Storage
+  const uploadFilesToBucket = async (fileList) => {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return [];
+
+    const valid = [];
+    for (const file of files) {
+      const lower = file.name.toLowerCase();
+      const hasValidExt = ALLOWED_EXTS.some(ext => lower.endsWith(ext));
+      const hasValidMime = ALLOWED_MIME_TYPES.includes(file.type);
+      if (!hasValidExt && !hasValidMime) {
+        showToast(`Formato no permitido (${file.name}). Solo JPG, PNG o PDF.`, "error");
+        continue;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        showToast(`${file.name} supera los 25 MB recomendados.`, "error");
+        continue;
+      }
+      valid.push(file);
+    }
+
+    if (valid.length === 0) return [];
+    setUploadingFiles(true);
+    const uploaded = [];
+
+    for (const file of valid) {
+      try {
+        const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const path = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${cleanName}`;
+        const { error: upErr } = await supabase.storage
+          .from(STORAGE_BUCKET)
+          .upload(path, file, { contentType: file.type, upsert: false });
+
+        if (upErr) {
+          showToast(`Error subiendo ${file.name}: ${upErr.message}`, "error");
+          continue;
+        }
+
+        const { data: pubData } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
+        uploaded.push({
+          id: Date.now() + Math.random(),
+          name: file.name,
+          path,
+          url: pubData?.publicUrl || "",
+          size: file.size,
+          type: file.type || (file.name.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg"),
+          uploadedAt: new Date().toLocaleDateString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+        });
+      } catch (err) {
+        showToast(`Error subiendo ${file.name}`, "error");
+      }
+    }
+
+    setUploadingFiles(false);
+    if (uploaded.length > 0) {
+      await checkAndCleanStorage();
+      showToast(`${uploaded.length} archivo(s) cargado(s) ✓`);
+    }
+    return uploaded;
+  };
+
+  const formatBriefForTelegram = (item) => {
+    const parts = [];
+    if (item.briefObjetivo) parts.push(`🎯 <b>¿Qué se necesita?:</b> ${item.briefObjetivo}`);
+    if (item.briefCopy) parts.push(`✍️ <b>Copy propuesto:</b> ${item.briefCopy}`);
+    if (item.briefCtaTags) parts.push(`🔗 <b>CTA / Tags / Links:</b> ${item.briefCtaTags}`);
+    if (item.notas) parts.push(`📝 <b>Notas extra:</b> ${item.notas}`);
+    return parts.length ? "\n" + parts.join("\n") : "";
+  };
+
   const formatTelegramNewTask = (item) => {
     const menciones = (item.cms || []).map(cm => CM_TELEGRAM[cm] || cm).join(" ");
     const prodLine = item.requiereProduccion
@@ -786,16 +974,19 @@ export default function App() {
       : "";
     const extempTag = item.esExtemporaneo ? " 🚨 <b>[EXTEMPORÁNEO]</b>" : "";
     const semLabel = item.semanaInicio ? formatWeekRange(item.semanaInicio) : "";
-    return `🔴 <b>Nuevo compromiso aprobado</b>${extempTag}\n<b>${item.titulo}</b>\n\n🗓️ <b>Semana:</b> ${semLabel}\n🏢 <b>Área:</b> ${item.areaSolicitante || "Marketing"}${item.patrocinador ? ` (${item.patrocinador})` : ""}\n📱 <b>Cuenta(s):</b> ${(item.cuentas || []).join(", ")}\n📡 <b>Canal(es):</b> ${(item.canales || []).join(", ")}\n📅 <b>Día:</b> ${item.dia || "Ver calendario"}${item.hora ? ` · ${item.hora}` : ""}\n🎯 <b>Formato:</b> ${item.tipo}\n👤 <b>CM(s):</b> ${(item.cms || []).join(", ")} ${menciones}${prodLine}\n${item.link ? `🔗 Recursos: ${item.link}\n` : ""}${item.notas ? `📝 Brief / Notas: ${item.notas}` : ""}`;
+    const filesCount = (item.archivos || []).length;
+    const filesLine = filesCount > 0 ? `\n📎 <b>Gráficos adjuntos:</b> ${filesCount} archivo(s) enviado(s) abajo` : "";
+    return `🔴 <b>Nuevo compromiso aprobado</b>${extempTag}\n<b>${item.titulo}</b>\n\n🗓️ <b>Semana:</b> ${semLabel}\n🏢 <b>Área:</b> ${item.areaSolicitante || "Marketing"}${item.patrocinador ? ` (${item.patrocinador})` : ""}\n📱 <b>Cuenta(s):</b> ${(item.cuentas || []).join(", ")}\n📡 <b>Canal(es):</b> ${(item.canales || []).length ? item.canales.join(", ") : "Por definir"}\n📅 <b>Día:</b> ${item.dia || "Ver calendario"}${item.hora ? ` · ${item.hora}` : ""}\n🎯 <b>Formato:</b> ${item.tipo}\n👤 <b>CM(s):</b> ${(item.cms || []).join(", ")} ${menciones}${prodLine}${filesLine}${item.link ? `\n🔗 Carpeta externa: ${item.link}` : ""}${formatBriefForTelegram(item)}`;
   };
 
   const formatTelegramIntakeAlert = (item) => {
     const extempTag = item.esExtemporaneo ? " 🚨 <b>[EXTEMPORÁNEO]</b>" : "";
     const semLabel = item.semanaInicio ? formatWeekRange(item.semanaInicio) : "";
+    const filesCount = (item.archivos || []).length;
     const prodTag = item.requiereProduccion
       ? `\n🎬 <b>Requiere producción:</b> ${item.prodTipo || "Video"} · ${item.prodFormato || "Vertical (9:16)"}${item.prodDuracion ? ` (${item.prodDuracion})` : ""}${item.prodTalentoLocacion ? ` · ${item.prodTalentoLocacion}` : ""}${item.fechaEntregaProduccion ? ` (Entrega ideal: ${item.fechaEntregaProduccion})` : ""}`
       : "";
-    return `📥 <b>Nueva solicitud en Bandeja de Junta</b>${extempTag}\nPara: @ElRodri11\n\n📌 <b>Título:</b> ${item.titulo}\n🗓️ <b>Semana solicitada:</b> ${semLabel}\n🏢 <b>Área:</b> ${item.areaSolicitante || "Marketing"}${item.patrocinador ? ` (${item.patrocinador})` : ""}\n📱 <b>Cuenta(s):</b> ${(item.cuentas || []).join(", ")}\n📡 <b>Canal(es):</b> ${(item.canales || []).join(", ")}\n📅 <b>Día solicitado:</b> ${item.dia || "Ver calendario"}${item.hora ? ` · ${item.hora}` : ""}\n🎯 <b>Formato:</b> ${item.tipo}${prodTag}\n${item.link ? `🔗 Recursos: ${item.link}\n` : ""}${item.notas ? `📝 Brief: ${item.notas}` : ""}\n\n👉 <i>Revisa y aprueba en la app para notificar al CM asignado.</i>`;
+    return `📥 <b>Nueva solicitud en Bandeja de Junta</b>${extempTag}\nPara: @ElRodri11\n\n📌 <b>Título:</b> ${item.titulo}\n🗓️ <b>Semana solicitada:</b> ${semLabel}\n🏢 <b>Área:</b> ${item.areaSolicitante || "Marketing"}${item.patrocinador ? ` (${item.patrocinador})` : ""}\n📱 <b>Cuenta(s):</b> ${(item.cuentas || []).join(", ")}\n📡 <b>Canal(es):</b> ${(item.canales || []).length ? item.canales.join(", ") : "Por definir en junta"}\n📅 <b>Día solicitado:</b> ${item.dia || "Ver calendario"}${item.hora ? ` · ${item.hora}` : ""}\n🎯 <b>Formato:</b> ${item.tipo}${prodTag}${filesCount > 0 ? `\n📎 <b>Gráficos adjuntos:</b> ${filesCount} archivo(s)` : ""}${item.link ? `\n🔗 Link externo: ${item.link}` : ""}${formatBriefForTelegram(item)}\n\n👉 <i>Revisa y aprueba en la app para notificar al CM asignado.</i>`;
   };
 
   // Drag & Drop handler en Calendario Semanal (mueve la tarea de día en Supabase)
@@ -885,7 +1076,7 @@ export default function App() {
         return;
       }
       if (prevItem?.estatus === "📥 Por revisar en junta" && payloadObj.estatus === "⏳ Pendiente" && payloadObj.cms?.length) {
-        sendTelegram(formatTelegramNewTask(payloadObj));
+        sendTelegramGroupWithFiles(formatTelegramNewTask(payloadObj), payloadObj);
         showToast("Aprobado en junta y enviado a Telegram ✓");
       } else {
         showToast("Compromiso actualizado ✓");
@@ -897,10 +1088,10 @@ export default function App() {
         return;
       }
       if (isAdmin && payloadObj.estatus !== "📥 Por revisar en junta" && payloadObj.cms?.length) {
-        sendTelegram(formatTelegramNewTask(payloadObj));
+        sendTelegramGroupWithFiles(formatTelegramNewTask(payloadObj), payloadObj);
         showToast("Compromiso agregado y notificado en Telegram ✓");
       } else {
-        sendTelegramAdmin(formatTelegramIntakeAlert(payloadObj));
+        sendTelegramAdminWithFiles(formatTelegramIntakeAlert(payloadObj), payloadObj);
         showToast("Solicitud enviada a Junta y notificada a Branded Content ✓");
       }
     }
@@ -944,7 +1135,7 @@ export default function App() {
 
     if (isAdmin && item && item.estatus === "📥 Por revisar en junta" && nuevoEstatus === "⏳ Pendiente") {
       if (item.cms?.length) {
-        sendTelegram(formatTelegramNewTask({ ...item, estatus: nuevoEstatus }));
+        sendTelegramGroupWithFiles(formatTelegramNewTask({ ...item, estatus: nuevoEstatus }), item);
         showToast("Aprobado y enviado a Telegram ✓");
       } else {
         showToast("Aprobado (asigna un CM en Editar para notificar en Telegram)");
@@ -1269,22 +1460,108 @@ export default function App() {
                 </div>
               </div>
 
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", marginBottom: 6 }}>📝 Brief / Copy / Instrucciones completas</div>
-                <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: 14, fontSize: 13, color: "#1E293B", lineHeight: 1.55, whiteSpace: "pre-wrap" }}>
-                  {detailItem.notas || "Sin notas adicionales registradas."}
+              {/* Brief estructurado */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: "#002B5C", textTransform: "uppercase" }}>📝 Brief y Copy de la Publicación</div>
+                <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 10, padding: 14, display: "flex", flexDirection: "column", gap: 10, fontSize: 13, color: "#1E293B" }}>
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C" }}>¿Qué se necesita?</div>
+                    <div style={{ marginTop: 2, whiteSpace: "pre-wrap" }}>{detailItem.briefObjetivo || detailItem.notas || "Sin descripción especificada."}</div>
+                  </div>
+                  {detailItem.briefCopy && (
+                    <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 8 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C" }}>Copy propuesto para el post:</div>
+                      <div style={{ marginTop: 3, background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 6, padding: "8px 10px", whiteSpace: "pre-wrap", fontFamily: "inherit" }}>
+                        {detailItem.briefCopy}
+                      </div>
+                    </div>
+                  )}
+                  {detailItem.briefCtaTags && (
+                    <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 8 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: "#002B5C" }}>CTA / Menciones / Hashtags:</div>
+                      <div style={{ marginTop: 2, fontWeight: 600 }}>{detailItem.briefCtaTags}</div>
+                    </div>
+                  )}
+                  {detailItem.briefObjetivo && detailItem.notas && (
+                    <div style={{ borderTop: "1px solid #E2E8F0", paddingTop: 8 }}>
+                      <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B" }}>Notas adicionales:</div>
+                      <div style={{ marginTop: 2 }}>{detailItem.notas}</div>
+                    </div>
+                  )}
                 </div>
               </div>
 
+              {/* Gráficos alojados en la app (JPG/PNG/PDF) + Link externo */}
               <div>
-                <div style={{ fontSize: 11, fontWeight: 800, color: "#002B5C", textTransform: "uppercase", marginBottom: 6 }}>📂 Recursos / Materiales para publicar</div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: "#002B5C", textTransform: "uppercase" }}>
+                    📎 Gráficos y Materiales ({(detailItem.archivos || []).length})
+                  </div>
+                  {!isCM && (
+                    <label style={{ background: "#EFF6FF", border: "1px solid #93C5FD", color: "#002B5C", borderRadius: 6, padding: "4px 10px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>
+                      {uploadingFiles ? "Subiendo..." : "+ Adjuntar JPG/PNG/PDF"}
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                        multiple
+                        disabled={uploadingFiles}
+                        onChange={async (e) => {
+                          const uploaded = await uploadFilesToBucket(e.target.files);
+                          if (uploaded.length > 0) {
+                            const updated = { ...detailItem, archivos: [...(detailItem.archivos || []), ...uploaded] };
+                            const { error } = await supabase.from("compromisos").update(toDB(updated)).eq("id", detailItem.id);
+                            if (!error) {
+                              setCompromisos(prev => prev.map(c => c.id === detailItem.id ? updated : c));
+                            }
+                          }
+                          e.target.value = "";
+                        }}
+                        style={{ display: "none" }}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {(detailItem.archivos || []).length > 0 && (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(175px, 1fr))", gap: 10, marginBottom: 10 }}>
+                    {detailItem.archivos.map(file => {
+                      const isPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+                      return (
+                        <div key={file.id} style={{ border: "1px solid #CBD5E1", borderRadius: 10, padding: 8, background: "#F8FAFC", display: "flex", flexDirection: "column", gap: 6 }}>
+                          {isPdf ? (
+                            <div style={{ height: 96, background: "#FEE2E2", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32 }}>📄</div>
+                          ) : (
+                            <a href={file.url} target="_blank" rel="noreferrer">
+                              <img src={file.url} alt={file.name} style={{ width: "100%", height: 96, objectFit: "cover", borderRadius: 6, background: "#E2E8F0" }} />
+                            </a>
+                          )}
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: "#0F172A", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={file.name}>
+                            {file.name}
+                          </div>
+                          <a
+                            href={`${file.url}?download=${encodeURIComponent(file.name)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            download={file.name}
+                            style={{ background: "#002B5C", color: "#FFFFFF", textAlign: "center", borderRadius: 6, padding: "5px 8px", fontSize: 11.5, fontWeight: 700, textDecoration: "none" }}
+                          >
+                            ⬇️ Descargar / Ver
+                          </a>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {detailItem.link ? (
                   <a href={detailItem.link} target="_blank" rel="noreferrer"
-                    style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "#EFF6FF", border: "1px solid #93C5FD", color: "#002B5C", padding: "10px 14px", borderRadius: 8, fontSize: 13, fontWeight: 700, textDecoration: "none", wordBreak: "break-all" }}>
-                    🔗 Abrir carpeta / recurso: {detailItem.link}
+                    style={{ display: "inline-flex", alignItems: "center", gap: 8, background: "#EFF6FF", border: "1px solid #93C5FD", color: "#002B5C", padding: "9px 14px", borderRadius: 8, fontSize: 12.5, fontWeight: 700, textDecoration: "none", wordBreak: "break-all" }}>
+                    🔗 Carpeta externa: {detailItem.link}
                   </a>
                 ) : (
-                  <div style={{ fontSize: 13, color: "#64748B" }}>No se adjuntó link de recursos todavía.</div>
+                  (detailItem.archivos || []).length === 0 && (
+                    <div style={{ fontSize: 13, color: "#64748B" }}>No se adjuntaron gráficos ni enlaces todavía.</div>
+                  )
                 )}
               </div>
 
@@ -1743,6 +2020,8 @@ export default function App() {
                             const col = COLORES_CUENTA[firstCuenta] || { bg: "#FFFFFF", accent: "#002B5C", light: "#F8FAFC" };
                             const isJunta = c.estatus === "📥 Por revisar en junta";
                             const numTestigos = (c.testigos || []).length;
+                              const numArchivos = (c.archivos || []).length;
+                            const numArchivos = (c.archivos || []).length;
                             return (
                               <div
                                 key={c.id}
@@ -1764,6 +2043,11 @@ export default function App() {
                                     {c.esExtemporaneo && (
                                       <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: "#CE1126", color: "#FFFFFF" }}>
                                         🚨 Extemporáneo
+                                      </span>
+                                    )}
+                                    {numArchivos > 0 && (
+                                      <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 6, background: "#EFF6FF", color: "#002B5C", border: "1px solid #93C5FD" }}>
+                                        📎 {numArchivos} gráfico{numArchivos > 1 ? "s" : ""}
                                       </span>
                                     )}
                                     {numTestigos > 0 && (
@@ -1987,6 +2271,8 @@ export default function App() {
                               const col = COLORES_CUENTA[firstCuenta] || { accent: "#002B5C", light: "#F8FAFC" };
                               const isJunta = c.estatus === "📥 Por revisar en junta";
                               const numTestigos = (c.testigos || []).length;
+                              const numArchivos = (c.archivos || []).length;
+                            const numArchivos = (c.archivos || []).length;
 
                               return (
                                 <div
@@ -2036,6 +2322,11 @@ export default function App() {
                                     {c.requiereProduccion && (
                                       <span style={{ fontSize: 10, fontWeight: 700, background: "#FEF3C7", color: "#B45309", padding: "1px 6px", borderRadius: 4 }}>
                                         🎬 Prod
+                                      </span>
+                                    )}
+                                    {numArchivos > 0 && (
+                                      <span style={{ fontSize: 10, fontWeight: 700, background: "#EFF6FF", color: "#002B5C", padding: "1px 6px", borderRadius: 4 }}>
+                                        📎 {numArchivos}
                                       </span>
                                     )}
                                     {numTestigos > 0 && (
@@ -2399,16 +2690,122 @@ export default function App() {
                     />
                   </div>
 
-                  <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Link de materiales / Drive / ClickUp</div>
-                    <input value={form.link} onChange={e => f("link", e.target.value)} placeholder="https://drive.google.com/... o link de ClickUp"
-                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14 }} />
+                  {/* SUBIDA DIRECTA DE GRÁFICOS (JPG, PNG, PDF) + RESPALDO TELEGRAM */}
+                  <div style={{ gridColumn: "1/-1", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 12, padding: 16 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 6 }}>
+                      <div style={{ fontSize: 12, color: "#002B5C", fontWeight: 800, textTransform: "uppercase" }}>
+                        📎 Gráficos y Artes Finales (Solo JPG, PNG o PDF)
+                      </div>
+                      <span style={{ fontSize: 11, color: "#64748B" }}>Se respalda en Telegram y se auto-depura al llegar a 750 MB</span>
+                    </div>
+
+                    <label style={{
+                      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                      border: "2px dashed #93C5FD", borderRadius: 10, padding: "18px 14px",
+                      background: uploadingFiles ? "#EFF6FF" : "#F8FAFC", cursor: uploadingFiles ? "wait" : "pointer",
+                      textAlign: "center"
+                    }}>
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                        multiple
+                        disabled={uploadingFiles}
+                        onChange={async (e) => {
+                          const uploaded = await uploadFilesToBucket(e.target.files);
+                          if (uploaded.length > 0) {
+                            f("archivos", [...(form.archivos || []), ...uploaded]);
+                          }
+                          e.target.value = "";
+                        }}
+                        style={{ display: "none" }}
+                      />
+                      <div style={{ fontSize: 22, marginBottom: 4 }}>{uploadingFiles ? "⏳" : "🖼️"}</div>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: "#002B5C" }}>
+                        {uploadingFiles ? "Subiendo archivo(s)..." : "Haz clic para seleccionar JPG, PNG o PDF"}
+                      </div>
+                      <div style={{ fontSize: 11, color: "#64748B", marginTop: 2 }}>
+                        Máximo 25 MB por archivo · Ideal para artes de Feed, Stories o PDF de brief
+                      </div>
+                    </label>
+
+                    {(form.archivos || []).length > 0 && (
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 10, marginTop: 12 }}>
+                        {form.archivos.map(file => {
+                          const isPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+                          return (
+                            <div key={file.id} style={{ border: "1px solid #CBD5E1", borderRadius: 8, padding: 8, background: "#FFFFFF", display: "flex", flexDirection: "column", gap: 6, position: "relative" }}>
+                              <button
+                                type="button"
+                                onClick={() => f("archivos", (form.archivos || []).filter(x => x.id !== file.id))}
+                                style={{ position: "absolute", top: 6, right: 6, background: "#CE1126", color: "#FFFFFF", border: "none", borderRadius: 6, width: 22, height: 22, fontSize: 11, fontWeight: 800, cursor: "pointer" }}
+                              >✕</button>
+                              {isPdf ? (
+                                <div style={{ height: 76, background: "#FEE2E2", borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>📄</div>
+                              ) : (
+                                <img src={file.url} alt={file.name} style={{ width: "100%", height: 76, objectFit: "cover", borderRadius: 6, background: "#F1F5F9" }} />
+                              )}
+                              <div style={{ fontSize: 11, fontWeight: 700, color: "#0F172A", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {file.name}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    <div style={{ marginTop: 12 }}>
+                      <div style={{ fontSize: 11, color: "#475569", marginBottom: 4, fontWeight: 700 }}>
+                        🔗 Link externo opcional (solo si tienes carpeta en Box / Drive / ClickUp)
+                      </div>
+                      <input value={form.link} onChange={e => f("link", e.target.value)} placeholder="https://chivas.box.com/... o link de Drive"
+                        style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "9px 12px", fontSize: 13 }} />
+                    </div>
                   </div>
 
-                  <div style={{ gridColumn: "1/-1" }}>
-                    <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 6, fontWeight: 700, textTransform: "uppercase" }}>Brief / Copy / Instrucciones</div>
-                    <textarea value={form.notas} onChange={e => f("notas", e.target.value)} placeholder="Objetivo comercial, copy sugerido, etiquetas, links de compra..." rows={3}
-                      style={{ width: "100%", background: "#FFFFFF", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "11px 12px", fontSize: 14, resize: "vertical", fontFamily: "inherit" }} />
+                  {/* BRIEF GUIADO CON PREGUNTAS CLARAS */}
+                  <div style={{ gridColumn: "1/-1", background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 12, padding: 16, display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div style={{ fontSize: 12, color: "#002B5C", fontWeight: 800, textTransform: "uppercase" }}>
+                      📝 Brief de la Solicitud
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 5, fontWeight: 700 }}>
+                        1. ¿Qué se necesita? (Objetivo comercial / contexto de la campaña)
+                      </div>
+                      <textarea value={form.briefObjetivo} onChange={e => f("briefObjetivo", e.target.value)}
+                        placeholder="Ej. Comunicar la preventa exclusiva de boletos vs América para abonados y generar tráfico a Boletomóvil..."
+                        rows={2}
+                        style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13.5, resize: "vertical", fontFamily: "inherit" }} />
+                    </div>
+
+                    <div>
+                      <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 5, fontWeight: 700 }}>
+                        2. ¿Hay copy para el post? (Pega el texto sugerido o indica si lo redacta Comunicación)
+                      </div>
+                      <textarea value={form.briefCopy} onChange={e => f("briefCopy", e.target.value)}
+                        placeholder="Ej. '¡ChivaHermanos! Asegura tu lugar en el AKRON...' o 'Sin copy cerrado, favor de proponer'"
+                        rows={2}
+                        style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13.5, resize: "vertical", fontFamily: "inherit" }} />
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                      <div>
+                        <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 5, fontWeight: 700 }}>
+                          3. ¿Lleva link de destino, @menciones o #hashtags?
+                        </div>
+                        <input value={form.briefCtaTags} onChange={e => f("briefCtaTags", e.target.value)}
+                          placeholder="Ej. boletomovil.com/chivas · @CalienteSports · #SomosChivas"
+                          style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 12, color: "#002B5C", marginBottom: 5, fontWeight: 700 }}>
+                          4. Restricciones o notas adicionales
+                        </div>
+                        <input value={form.notas} onChange={e => f("notas", e.target.value)}
+                          placeholder="Ej. No publicar antes de las 12:00 PM, validar logo..."
+                          style={{ width: "100%", background: "#F8FAFC", border: "1px solid #CBD5E1", color: "#0F172A", borderRadius: 8, padding: "10px 12px", fontSize: 13 }} />
+                      </div>
+                    </div>
                   </div>
 
                   {isAdmin && (
@@ -2532,8 +2929,13 @@ export default function App() {
             {/* ─── VISTA 5: AUDITORÍA Y MÉTRICAS (PARA CRECIMIENTO DE ÁREA) ─── */}
             {view === "resumen" && isAdmin && (
               <div>
-                <div style={{ marginBottom: 16, fontSize: 13, color: "#475569" }}>
-                  Mostrando métricas correspondientes a: <b style={{ color: "#002B5C" }}>{selectedWeek === "ALL" ? "Todas las tareas (histórico completo)" : `Semana ${formatWeekRange(selectedWeek)}`}</b>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 8, fontSize: 13, color: "#475569" }}>
+                  <div>
+                    Mostrando métricas correspondientes a: <b style={{ color: "#002B5C" }}>{selectedWeek === "ALL" ? "Todas las tareas (histórico completo)" : `Semana ${formatWeekRange(selectedWeek)}`}</b>
+                  </div>
+                  <div style={{ background: "#FFFFFF", border: "1px solid #CBD5E1", borderRadius: 8, padding: "5px 12px", fontSize: 12, color: "#002B5C", fontWeight: 700 }}>
+                    💾 Almacenamiento gráficos: {(storageStats.usedBytes / (1024 * 1024)).toFixed(1)} MB / 750 MB ({storageStats.fileCount} archivos)
+                  </div>
                 </div>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 24 }}>
